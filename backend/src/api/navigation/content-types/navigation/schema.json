@@ -16,6 +16,35 @@
       "repeatable": true,
       "required": true,
       "max": 6
+    },
+    "contato_links": {
+      "type": "component",
+      "component": "navigation.contato-link",
+      "repeatable": true,
+      "max": 4,
+      "description": "Páginas que aparecem ao abrir CONTATO no menu, no desktop e no mobile. Vazio usa as três padrão do site."
+    },
+    "home_titulo": {
+      "type": "string"
+    },
+    "home_titulo_destaque": {
+      "type": "string"
+    },
+    "home_animacao": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["files"]
+    },
+    "home_marcas": {
+      "type": "component",
+      "repeatable": false,
+      "component": "home.marcas"
+    },
+    "home_rodape": {
+      "type": "component",
+      "repeatable": false,
+      "component": "home.rodape"
     }
   }
 }

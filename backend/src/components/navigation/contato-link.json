@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_navigation_contato_links",
+  "info": {
+    "displayName": "Link de Contato",
+    "icon": "envelop"
+  },
+  "attributes": {
+    "label": {
+      "type": "string",
+      "required": true,
+      "description": "Nome que aparece no menu quando CONTATO é aberto."
+    },
+    "url": {
+      "type": "string",
+      "required": true,
+      "description": "Caminho da página, começando com barra. Ex: /contato/seja-cliente"
+    }
+  }
+}

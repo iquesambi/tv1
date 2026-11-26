@@ -32,7 +32,16 @@ type Entrada = {
   href: string;
 };
 
-type CasesTimelineData = { entradas: Entrada[]; map: Record<string, string> };
+// `marcas`: especialidade (slug) -> agência/marca responsável (slug). A
+// timeline de /cases troca o logo do topo e a descrição ao lado conforme a
+// seção que está na tela — ver CasesTimeline.jsx. Vai só o slug: os dados da
+// marca (logo, texto) já viajam no /api/menu-data, que o site inteiro usa e
+// cacheia; repetir a mídia aqui seria pagar duas vezes pela mesma coisa.
+type CasesTimelineData = {
+  entradas: Entrada[];
+  map: Record<string, string>;
+  marcas: Record<string, string>;
+};
 
 let cache: CasesTimelineData | null = null;
 let building: Promise<CasesTimelineData> | null = null;
@@ -79,7 +88,16 @@ async function montar(): Promise<CasesTimelineData> {
     }
   }
 
-  if (especialidadeSlugs.size === 0) return { entradas: [], map: {} };
+  if (especialidadeSlugs.size === 0) return { entradas: [], map: {}, marcas: {} };
+
+  // Marca responsável por cada especialidade (relação nova em Especialidade).
+  // Só o slug — ver comentário no tipo CasesTimelineData.
+  const marcas: Record<string, string> = {};
+  const especialidades = (await getJSON('especialidades?populate[agencia]=true&pagination[pageSize]=100')) ?? [];
+  for (const e of especialidades) {
+    const marcaSlug = e?.agencia?.Slug ?? e?.agencia?.slug;
+    if (e?.slug && marcaSlug) marcas[e.slug] = marcaSlug;
+  }
 
   const slugFilters = Array.from(especialidadeSlugs)
     .map((s) => `filters[especialidade][slug][$in]=${encodeURIComponent(s)}`)
@@ -198,7 +216,7 @@ async function montar(): Promise<CasesTimelineData> {
     }
   }
 
-  return { entradas, map };
+  return { entradas, map, marcas };
 }
 
 export async function getCasesTimelineCache(): Promise<CasesTimelineData> {

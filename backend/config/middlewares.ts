@@ -1,5 +1,20 @@
 import type { Core } from '@strapi/strapi';
 
+// Origens que podem chamar a API.
+const ORIGENS = [
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:5175',
+  'https://tv1-site.web.app',
+  'https://tv1-site.firebaseapp.com',
+  'https://tv1.com.br',
+  'https://www.tv1.com.br',
+  'https://slacking-stylized-scheme.ngrok-free.dev',
+];
+
+// Canais de preview do Firebase deste projeto — ver a nota no CORS abaixo.
+const PREVIEW_FIREBASE = /^https:\/\/tv1-site--[a-z0-9-]+\.web\.app$/;
+
 const config: Core.Config.Middlewares = [
   'strapi::logger',
   'strapi::errors',
@@ -23,20 +38,17 @@ const config: Core.Config.Middlewares = [
   {
     name: 'strapi::cors',
     config: {
-      origin: [
-        'http://localhost:5173',
-        'http://localhost:5174',
-        'http://localhost:5175',
-        'https://tv1-site.web.app',
-        'https://tv1-site.firebaseapp.com',
-        'https://tv1.com.br',
-        'https://www.tv1.com.br',
-        'https://slacking-stylized-scheme.ngrok-free.dev',
-        // Canal de preview do Firebase usado para revisão com o cliente.
-        // A URL não muda a cada publicação: o sufixo é fixo por canal, então
-        // republicar o canal "cliente" continua caindo nesta mesma origem.
-        'https://tv1-site--cliente-ehalv6l4.web.app',
-      ],
+      // Função em vez de lista fixa por causa dos canais de preview do
+      // Firebase (tv1-site--<canal>-<hash>.web.app), usados pra revisão com o
+      // cliente. O sufixo NÃO é estável como se supunha aqui antes: ele é
+      // sorteado de novo toda vez que o canal expira e é recriado, e foi o que
+      // aconteceu com o canal "cliente" — a URL listada na mão virou letra
+      // morta e o preview parou de conseguir falar com a API. Agora qualquer
+      // canal DESTE site é aceito, e só dele.
+      origin: (ctx: any) => {
+        const origem = ctx?.request?.header?.origin ?? '';
+        return PREVIEW_FIREBASE.test(origem) ? [...ORIGENS, origem] : ORIGENS;
+      },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       headers: '*',
       credentials: true,

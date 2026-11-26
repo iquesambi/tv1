@@ -19,6 +19,12 @@
       "targetField": "nome",
       "required": true
     },
+    "agencia": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::agencia.agencia",
+      "description": "Marca responsável pela especialidade. Aparece no lugar do logo tv1 na timeline de /cases, com a descrição dela ao lado, enquanto a seção dessa especialidade está na tela."
+    },
     "cases": {
       "type": "relation",
       "relation": "manyToMany",

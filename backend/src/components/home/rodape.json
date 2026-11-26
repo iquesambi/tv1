@@ -1,0 +1,15 @@
+{
+  "collectionName": "components_home_rodape",
+  "info": { "displayName": "Home — Rodapé", "icon": "layout" },
+  "attributes": {
+    "mostrar": { "type": "boolean", "default": true },
+    "endereco": {
+      "type": "text",
+      "description": "Endereço exibido na faixa preta no fim da home. Os links e as redes sociais são os mesmos do resto do site."
+    },
+    "cnpj": {
+      "type": "string",
+      "description": "CNPJ exibido abaixo do endereço, no fim da home. É o que a Meta procura pra verificar o site oficial da TV1. Vazio não mostra a linha."
+    }
+  }
+}

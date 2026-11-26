@@ -45,7 +45,16 @@ async function getJSON(path: string): Promise<any> {
 
 async function montar(): Promise<MenuData> {
   const [nav, logo, agencias, redes, quarentaAnos] = await Promise.all([
-    getJSON('navigation?populate[links][populate][sublinks][populate]=*'),
+    // Além dos links, a Navegação carrega as páginas do CONTATO e o conteúdo
+    // da home: a animação da
+    // headline (mídia) e os blocos de marcas e rodapé (componentes). Os três
+    // precisam de populate explícito; os textos soltos da headline, por serem
+    // campos simples, já vêm junto.
+    getJSON(
+      'navigation?populate[links][populate][sublinks][populate]=*' +
+      '&populate[contato_links]=true' +
+      '&populate[home_animacao]=true&populate[home_marcas]=true&populate[home_rodape]=true'
+    ),
     getJSON('logo-site?populate=logo'),
     getJSON('agencias?populate=Logo&sort=posicao:asc'),
     getJSON('redes-sociais?populate[redes][populate]=icone'),
