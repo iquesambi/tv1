@@ -28,8 +28,29 @@ async function get(path) {
 async function main() {
   console.log('\n⏳  Prefetching Strapi data...')
 
+  // A Navegação carrega também o conteúdo da home (animação da headline e os
+  // blocos de marcas e rodapé), que por serem mídia/componentes precisam de
+  // populate explícito — sem eles a home nasceria sem esse conteúdo no primeiro
+  // paint e só o buscaria depois, no fetch ao vivo.
+  //
+  // Só que enquanto o backend com esses campos não subir, a API responde 400
+  // ("Invalid key ...") e o nav inteiro viria vazio — levando junto os links,
+  // que são o essencial. Então tenta com os campos novos e, se falhar, repete
+  // sem eles.
+  // Mesmo populate que o backend usa no /api/menu-data. Antes esta query pedia
+  // "imagem_hover" nominalmente, um campo que não existe mais no componente de
+  // link: a API respondia 400 ("Invalid key imagem_hover at links") e o nav
+  // vinha VAZIO em todo build — inclusive na query de fallback, que tinha o
+  // mesmo problema. O site se virava buscando ao vivo depois, mas a home
+  // nascia sem menu no primeiro paint, que é justamente o que este script
+  // existe pra evitar.
+  const NAV_LINKS = 'navigation?populate[links][populate][sublinks][populate]=*'
+  const NAV_HOME  = NAV_LINKS +
+    '&populate[contato_links]=true' +
+    '&populate[home_animacao]=true&populate[home_marcas]=true&populate[home_rodape]=true'
+
   const [nav, logo, agencias, quarentaAnos, redes] = await Promise.all([
-    get('navigation?populate[links][populate][0]=imagem_hover&populate[links][populate][sublinks][populate]=imagem_hover'),
+    get(NAV_HOME).then(d => d ?? get(NAV_LINKS)),
     get('logo-site?populate=logo'),
     get('agencias?populate=Logo&sort=posicao:asc'),
     get('quarenta-anos?populate=imagem'),

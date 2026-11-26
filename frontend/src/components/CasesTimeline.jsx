@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { useGoTo } from '../transition.jsx'
 import MobileMenu from '../components/MobileMenu.jsx'
+import { fetchMenuData } from './Menu.jsx'
+import { textoDaMarca } from '../utils/marcas.js'
+import { semViuvas } from '../utils/texto.js'
 import '../pages/ClientePage.css'
 import './CasesTimeline.css'
 
@@ -20,6 +23,52 @@ const capaUrl = (obj) => {
   if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url
   return url.replace('/upload/', `/upload/w_${CAPA_LARGURA},q_auto,f_auto/`)
 }
+
+/* ── MARCA DA SEÇÃO ──────────────────────────────────────────────────────────
+   No topo da página de cases, o logo tv1 dá lugar ao logo da marca responsável
+   pela especialidade que está na tela, e a descrição dela aparece do outro
+   lado. Os dois trocam quando a rolagem passa de uma especialidade pra outra.
+
+   Quem diz qual marca responde por cada especialidade é o CMS (Especialidade →
+   "Agência / Marca"); esse pareamento chega junto com as entradas da timeline,
+   em `marcasPorEspecialidade`.
+
+   O mapa abaixo é só o padrão ENQUANTO esse campo não é preenchido lá — mesma
+   ideia dos textos em utils/marcas.js. Chave: slug da especialidade. Valor:
+   slug da marca, ou null quando quem responde é a própria tv1 (aí fica o logo
+   do site, sem descrição). */
+const MARCA_PADRAO_DA_ESPECIALIDADE = {
+  'live-marketing': 'tv1-live',
+  'conteudo':       'curious',
+  'advertising':    null,
+  'incentivos':     'atlas-one',
+  'tecnologia':     'x-lab',
+  'retail-media':   'fire',
+}
+
+function marcaDaEspecialidade(espSlug, marcasPorEspecialidade, agencias) {
+  if (!espSlug || !agencias?.length) return null
+  // `??` e não `||`: uma especialidade pareada com null no mapa padrão é uma
+  // decisão ("é a tv1"), não uma lacuna.
+  const slug = marcasPorEspecialidade?.[espSlug] ?? MARCA_PADRAO_DA_ESPECIALIDADE[espSlug] ?? null
+  if (!slug) return null
+  return agencias.find(a => a.slug === slug) ?? null
+}
+
+// Tamanho do logo da marca no topo. Mesma conta do menu e do bloco "Nossas
+// Marcas" (ver AgenciaLogos em Menu.jsx): o tamanho sai das dimensões naturais
+// do arquivo vezes o escala_logo do CMS, e não de uma altura fixa pra todo
+// mundo — os logos são coisas diferentes (uns são assinatura empilhada, outros
+// só a palavra), e é o escala_logo que equaliza isso. Assim uma marca
+// calibrada no rodapé já nasce calibrada aqui.
+//
+// Vai como variável CSS em vez de px calculado no JS pro breakpoint mobile
+// continuar mandando no tamanho de referência (--logo-alvo).
+const medidasLogo = (marca) => ({
+  '--logo-w': marca?.logo?.width  || 60,
+  '--logo-h': marca?.logo?.height || 17,
+  '--logo-escala': Math.max(0.3, Math.min(3, marca?.escala_logo || 1)),
+})
 
 const ALTURAS = [460, 340, 400, 310, 380]
 const alturaParaIdx = (idx) => ALTURAS[idx % ALTURAS.length]
@@ -392,6 +441,7 @@ export default function CasesTimeline({
   navState = null,
   entradasPre = null,     // p/ modo unified: entradas já montadas pela página
   anchorMap   = null,     // p/ modo unified: slug -> entry id (rolagem por âncora)
+  marcasPorEspecialidade = null, // p/ modo unified: slug da especialidade -> slug da marca
   initialEntryId = null,  // p/ modo unified embutido: centra neste entry ao montar
 }) {
   // Resolve tipo/conteudo
@@ -402,6 +452,11 @@ export default function CasesTimeline({
   const [entradas, setEntradas] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [logo, setLogo]         = useState(null)
+  // Marcas (logo + descrição) e a especialidade que está na tela agora.
+  const [agencias, setAgencias] = useState(null)
+  const [espVista, setEspVista] = useState(null)
+  const espAtivaRef  = useRef(null)
+  const entradasRef  = useRef([])
 
   const viewportRef      = useRef(null)
   const trackRef         = useRef(null)
@@ -436,6 +491,27 @@ export default function CasesTimeline({
       apiGet('logo-site?populate=logo').then(setLogo)
     }
   }, [contexto, tipoResolvido])
+
+  // Marcas, pro logo e pra descrição do topo. Sai da MESMA chamada cacheada
+  // que o menu do site já faz (/api/menu-data) — nada de uma requisição só
+  // pra isso.
+  useEffect(() => {
+    if (contexto !== 'pagina' || tipoResolvido === 'quarentaAnos') return
+    let vivo = true
+    fetchMenuData().then(d => { if (vivo && d) setAgencias(d.agencias ?? []) })
+    return () => { vivo = false }
+  }, [contexto, tipoResolvido])
+
+  // O tick lê as entradas por ref: ele roda num efeito que não depende delas.
+  useEffect(() => { entradasRef.current = entradas }, [entradas])
+
+  // Qual especialidade manda no topo da página:
+  // - na página de UMA especialidade, ela mesma, sempre (a página é dela);
+  // - na timeline unificada, a que o tick viu liderando o viewport;
+  // - antes do primeiro tick, a da primeira entrada — a timeline pode abrir
+  //   no meio, vinda de uma âncora, e aí o tick corrige em seguida.
+  const especialidadeFixa = tipoResolvido === 'especialidade' ? (slug ?? null) : null
+  const espAtiva = especialidadeFixa ?? espVista ?? entradas[0]?.ancora ?? null
 
   // Mede a altura real do viewport para limitar imagens em proporcaoNatural
   useEffect(() => {
@@ -741,6 +817,35 @@ export default function CasesTimeline({
     }
     marcarVisiveisComoCarregados()
 
+    // Qual especialidade está na tela agora: a do card que lidera o viewport,
+    // o mais à esquerda dos que estão dentro dele — o mesmo ponto em que a
+    // timeline encosta o card ao clicar num rótulo da régua. Quando ela muda,
+    // o topo troca de marca (logo + descrição).
+    //
+    // Mora aqui dentro, no tick, porque a posição do carrossel é transform
+    // puro (não há scroll pra escutar), e só vira estado quando a
+    // especialidade REALMENTE muda — senão seria um setState por frame.
+    const atualizarMarcaDaSecao = () => {
+      const fsc = firstSetCardsRef.current
+      if (!fsc.length) return
+      const os = oneSetRef.current || 1
+      let lider = -1
+      let menorLeft = Infinity
+      for (let i = 0; i < fsc.length; i++) {
+        // Mesma normalização do resto do tick: num loop infinito, a cópia que
+        // interessa é a do módulo. Um card que já passou pela esquerda cai no
+        // fim do intervalo, e por isso nunca ganha de quem está entrando.
+        const left = usaCarrossel
+          ? ((fsc[i].offsetLeft + xRef.current.x) % os + os) % os
+          : fsc[i].offsetLeft + xRef.current.x
+        if (left >= -1 && left < menorLeft) { menorLeft = left; lider = i }
+      }
+      const esp = entradasRef.current[lider]?.ancora
+      if (!esp || esp === espAtivaRef.current) return
+      espAtivaRef.current = esp
+      setEspVista(esp)
+    }
+
     // Continua carregando as próximas em segundo plano (não espera o
     // usuário arrastar até lá) — assim que as visíveis terminam, já puxa
     // pra frente e pra trás, um pouco de cada vez, até cobrir tudo. Isso
@@ -869,7 +974,10 @@ export default function CasesTimeline({
     const tick = () => {
       // A cada ~12 frames (uns 200ms) — não precisa checar toda hora,
       // arrastar/animar não move o suficiente pra mudar a janela frame a frame.
-      if (++frameCount % 12 === 0) marcarVisiveisComoCarregados()
+      if (++frameCount % 12 === 0) {
+        marcarVisiveisComoCarregados()
+        atualizarMarcaDaSecao()
+      }
       if (xTargetRef.current !== null) {
         const diff = xTargetRef.current - xRef.current.x
         if (Math.abs(diff) < 1) { xRef.current.x = xTargetRef.current; xTargetRef.current = null }
@@ -958,6 +1066,15 @@ export default function CasesTimeline({
       ]
     : entradas.map((e, i) => ({ ...e, _key: e.id, _idx: i }))
 
+  // Marca da seção na tela: o logo troca o do site e a descrição aparece ao
+  // lado. Enquanto as marcas não chegaram (ou a especialidade não tem marca),
+  // os dois caem no comportamento de antes: logo tv1, sem descrição.
+  const marcaAtiva = marcaDaEspecialidade(espAtiva, marcasPorEspecialidade, agencias)
+  // semViuvas: nem palavra curta no fim da linha, nem palavra sozinha na
+  // última — o balance do CSS equilibra o tamanho das linhas, mas não impede
+  // nem uma coisa nem outra.
+  const textoMarca = marcaAtiva ? semViuvas(textoDaMarca(marcaAtiva).texto) : ''
+
   const rootClass = [
     'cases-timeline',
     `cases-timeline--${contexto}`,
@@ -977,18 +1094,32 @@ export default function CasesTimeline({
       )}
       {contexto === 'pagina' && tipoResolvido !== 'quarentaAnos' && (
         <div className="cases-timeline__header cases-timeline__header--pagina">
-          {logo?.logo && (
+          {/* Logo da marca responsável pela especialidade que está na tela,
+              caindo no logo do site quando ela não tem marca (ou é a própria
+              tv1). O clique continua levando pra home nos dois casos — no
+              desktop é a única saída da timeline.
+              A `key` muda junto com a marca: é ela que faz o fade recomeçar
+              na troca, sem precisar de estado de animação. */}
+          {(marcaAtiva?.logo || logo?.logo) && (
             <button
               onClick={() => goTo('/')}
               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
             >
               <img
-                src={mediaUrl(logo.logo)}
-                alt="TV1"
-                className="cases-timeline__logo"
+                key={marcaAtiva?.slug ?? 'tv1'}
+                src={mediaUrl(marcaAtiva?.logo ?? logo.logo)}
+                alt={marcaAtiva?.nome ?? 'TV1'}
+                className={`cases-timeline__logo${marcaAtiva ? ' cases-timeline__logo--marca' : ''}`}
+                style={marcaAtiva ? medidasLogo(marcaAtiva) : undefined}
               />
             </button>
           )}
+
+          {/* A descrição da marca, do outro lado do topo */}
+          {textoMarca && (
+            <p key={marcaAtiva?.slug} className="cases-timeline__marca-texto">{textoMarca}</p>
+          )}
+
           <MobileMenu logo={logo?.logo} logoFiltro="brightness(0)" />
         </div>
       )}

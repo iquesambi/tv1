@@ -1,0 +1,88 @@
+/* ── HEADLINE DA HOME ──────────────────────────────────────────────────────
+   Quem dá a altura do bloco troca de dono quando a animação entra:
+
+   - antes (e sem .json): o texto está no fluxo e manda na altura, então o
+     lugar da headline já está reservado enquanto o .json baixa;
+   - depois: a animação passa pro fluxo com a proporção REAL dela (medida no
+     reenquadramento, ver o JSX) e o texto vira sobreposição invisível. Sem
+     isso a animação ficaria espremida na caixa do texto e renderizaria menor
+     do que devia, já que a proporção das duas nunca é exatamente a mesma. */
+
+.home-headline {
+  position: relative;
+}
+
+.home-headline__lottie {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.home-headline--animada .home-headline__lottie {
+  position: static;
+  width: 100%;
+  opacity: 1;
+}
+
+.home-headline--animada .home-headline__texto {
+  position: absolute;
+  inset: 0;
+}
+
+.home-headline__lottie svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* visibility (e não display/opacity) para o texto sair do alcance do leitor de
+   tela sem deixar de ocupar espaço — a animação já carrega o aria-label */
+.home-headline--animada .home-headline__texto {
+  visibility: hidden;
+}
+
+/* Tipografia espelhando a animação, que usa Gilroy Heavy Italic (peso 950) no
+   título e PP Hatton Medium Italic no destaque, este último com quase o dobro
+   do corpo do primeiro. O corpo é escolhido pra nenhuma das duas linhas
+   quebrar dentro da caixa da headline: o limite é o destaque, que é a linha
+   mais larga. */
+.home-headline__texto {
+  margin: 0;
+  font-family: 'Gilroy', sans-serif;
+  font-weight: 950;
+  font-style: italic;
+  /* Calibrado pra linha do destaque ("Tech Inspired", a mais larga) encher a
+     caixa sem quebrar — a caixa é 55vw, e essa linha mede ~11,6x o corpo. É o
+     que mantém o texto do mesmo tamanho da animação que ele substitui. */
+  font-size: clamp(22px, 4.6vw, 94px);
+  line-height: 1;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
+  color: #000001;
+}
+
+.home-headline__titulo {
+  display: block;
+}
+
+/* O destaque é o único trecho em PP Hatton — e o `em` amarra o corpo dele ao
+   do título, então mexer no tamanho da headline mantém a proporção entre os
+   dois */
+.home-headline__destaque {
+  display: block;
+  font-family: 'PP Hatton', serif;
+  font-weight: 500;
+  font-style: italic;
+  font-size: 1.8em;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+@media (max-width: 768px) {
+  .home-headline__texto {
+    font-size: clamp(18px, 7.6vw, 28px);
+  }
+}

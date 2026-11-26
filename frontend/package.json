@@ -13,6 +13,7 @@
     "animejs": "^4.4.1",
     "axios": "^1.15.2",
     "framer-motion": "^12.38.0",
+    "lottie-web": "^5.13.0",
     "marked": "^18.0.6",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",

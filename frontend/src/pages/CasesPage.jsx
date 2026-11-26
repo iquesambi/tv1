@@ -9,13 +9,15 @@ const api = (path) => axios.get(`${STRAPI}/api/${path}`).then(r => r.data.data).
 // Cache em memória: nav + entradas montadas. Compartilhado com o prefetch.
 let entradasCache = null
 let anchorMapCache = null
+let marcasCache = null
 let prefetchPromise = null
 
 export function prefetchCases() {
   if (prefetchPromise) return prefetchPromise
-  prefetchPromise = construirEntradas().then(({ entradas, map }) => {
+  prefetchPromise = construirEntradas().then(({ entradas, map, marcas }) => {
     entradasCache  = entradas
     anchorMapCache = map
+    marcasCache    = marcas
   }).catch(() => { prefetchPromise = null })
   return prefetchPromise
 }
@@ -42,12 +44,14 @@ export function getEntradasCache() {
 // resultado já pronto e converte a data (string) de volta pra Date.
 async function construirEntradas() {
   const resultado = await api('cases-timeline')
-  if (!resultado) return { entradas: [], map: {} }
+  if (!resultado) return { entradas: [], map: {}, marcas: {} }
   const entradas = (resultado.entradas ?? []).map(e => ({
     ...e,
     data: e.data ? new Date(e.data) : new Date(0),
   }))
-  return { entradas, map: resultado.map ?? {} }
+  // `marcas`: especialidade -> marca responsável, pro topo da timeline trocar
+  // de logo/descrição conforme a seção na tela (ver CasesTimeline.jsx).
+  return { entradas, map: resultado.map ?? {}, marcas: resultado.marcas ?? {} }
 }
 
 /**
@@ -58,6 +62,7 @@ export default function CasesPage() {
   const location = useLocation()
   const [entradasPre, setEntradasPre] = useState(entradasCache)  // usa cache se houver
   const [anchorMap, setAnchorMap]     = useState(anchorMapCache ?? {})
+  const [marcas, setMarcas]           = useState(marcasCache ?? {})
 
   useEffect(() => {
     document.body.classList.add('scroll-locked')
@@ -70,6 +75,7 @@ export default function CasesPage() {
     prefetchCases().then(() => {
       if (entradasCache) setEntradasPre(entradasCache)
       if (anchorMapCache) setAnchorMap(anchorMapCache)
+      if (marcasCache) setMarcas(marcasCache)
     })
   }, [])
 
@@ -113,6 +119,7 @@ export default function CasesPage() {
       tema="claro"
       entradasPre={entradasPre}
       anchorMap={anchorMap}
+      marcasPorEspecialidade={marcas}
     />
   )
 }

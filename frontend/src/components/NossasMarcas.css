@@ -1,0 +1,127 @@
+/* ── BLOCO "NOSSAS MARCAS" ─────────────────────────────────────────────────
+   Compartilhado entre a home e o Quem Somos. Grade de duas colunas em tudo:
+   no topo, título grande à esquerda e chamada curta à direita; em cada item,
+   logo à esquerda e título + descrição à direita. */
+
+/* A família vem declarada aqui, e não herdada: no Quem Somos a página já põe
+   Gilroy, mas na home este bloco fica fora do .home — sem isso ele cairia na
+   serifada do navegador. */
+.marcas {
+  /* A régua lateral vem da página que hospeda o bloco: na home é a mesma do
+     logo tv1, da headline e do menu (--home-gutter, em App.css), então os
+     logos nascem na vertical da headline e a coluna de texto termina na
+     vertical em que o menu termina. O Quem Somos tem régua própria e a
+     declara em --marcas-gutter. */
+  padding: 140px var(--marcas-gutter, var(--home-gutter, 64px));
+  font-family: 'Gilroy', sans-serif;
+  color: #000001;
+}
+
+/* A grade das duas colunas. O texto NÃO ganha max-width: a coluna tem que
+   terminar na régua da direita, onde o menu da primeira dobra termina. Então
+   quem controla o comprimento da linha é o VÃO entre as colunas, que cresce
+   com a tela — sem isso, no 1920 a linha passava de 100 caracteres. A coluna
+   da direita é mais estreita que a da esquerda, como na arte: a da esquerda
+   só carrega o logo e aguenta a sobra. */
+.marcas__topo,
+.marcas__item {
+  display: grid;
+  grid-template-columns: 1fr 0.72fr;
+  gap: clamp(48px, 7vw, 160px);
+}
+
+.marcas__topo {
+  margin-bottom: 120px;
+}
+
+.marcas__titulo {
+  font-size: clamp(40px, 5vw, 72px);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+/* A quebra é a normal, de propósito: cada linha enche até o fim da coluna, que
+   termina na régua da direita. Já tentamos text-wrap: balance aqui — ele acaba
+   com as viúvas, mas encurta TODAS as linhas por igual e o texto descola da
+   régua, que é justamente o alinhamento que o bloco tem que respeitar. A viúva
+   é resolvida no JSX, prendendo as palavras com espaço inquebrável (ver
+   semViuvas, em utils/texto.js). */
+.marcas__intro,
+.marcas__item-texto {
+  font-size: clamp(16px, 1.05vw, 21px);
+  line-height: 1.7;
+  margin: 0;
+}
+
+.marcas__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 96px;
+}
+
+.marcas__item {
+  align-items: center;
+}
+
+/* A altura vem do JS (mesma proporção do menu, ver tamanhoLogo), então aqui
+   só entra o limite pra não estourar a coluna em tela estreita. */
+.marcas__logo {
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  object-position: left center;
+  display: block;
+}
+
+/* sem max-width: a coluna de texto vai até a régua da direita, encostando na
+   mesma vertical em que o menu da primeira dobra termina */
+.marcas__info {
+  min-width: 0;
+}
+
+.marcas__item-titulo {
+  font-size: clamp(20px, 1.78vw, 34px);
+  font-weight: 800;
+  text-wrap: balance;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0 0 12px;
+}
+
+@media (max-width: 768px) {
+  .marcas {
+    padding: 60px var(--marcas-gutter, var(--home-gutter, 20px));
+  }
+
+  .marcas__topo {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin-bottom: 56px;
+  }
+
+  .marcas__titulo {
+    font-size: 36px;
+  }
+
+  .marcas__lista {
+    gap: 56px;
+  }
+
+  .marcas__item {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  /* Sobra de respiro à direita: sem isso os logos mais largos encostam na
+     margem da tela. */
+  .marcas__logo {
+    max-width: 86%;
+  }
+
+  .marcas__item-titulo {
+    font-size: 20px;
+  }
+}

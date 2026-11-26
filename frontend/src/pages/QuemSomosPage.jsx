@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import Menu from '../components/Menu.jsx'
+import Menu, { fetchMenuData } from '../components/Menu.jsx'
 import PageHeader from '../components/PageHeader.jsx'
+import NossasMarcas from '../components/NossasMarcas.jsx'
 import './QuemSomosPage.css'
 
 const STRAPI = 'https://tv1-53ev.onrender.com'
@@ -11,6 +12,16 @@ const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.ur
 const QS_BLOCOS =
   'quem-somos?populate[abertura]=true&populate[foto][populate][imagem]=true' +
   '&populate[da_era]=true&populate[content_driven]=true'
+
+// O cabeçalho do bloco das marcas (título + chamada) só existe no Strapi
+// depois que o backend subir com o componente novo. Até lá a API devolve 400
+// ("Invalid key marcas") e derrubaria a página inteira, então a busca tenta
+// com o bloco e, se falhar, repete sem ele — a página segue inteira, com os
+// textos padrão.
+
+// A lista de marcas, os textos padrão e o layout do bloco vivem no
+// NossasMarcas — o mesmo componente que a home usa. Aqui ficam só o título e
+// a chamada deste bloco, que são editados no Strapi de cada página.
 
 const cleanStr = (s) => (s || '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/[­​‌‍﻿ ]/g, ' ').replace(/ +/g, ' ').trim()
 
@@ -89,6 +100,7 @@ function renderTitulo(valor, classeItalico) {
 export default function QuemSomosPage() {
   const [data, setData]   = useState(undefined)
   const [logo, setLogo]   = useState(undefined)
+  const [marcas, setMarcas] = useState([])
   const footerRef         = useRef(null)
   const introRef          = useRef(null)
   const colunaRef         = useRef(null)
@@ -96,7 +108,12 @@ export default function QuemSomosPage() {
   useEffect(() => {
     document.body.classList.remove('scroll-locked')
     api('logo-site?populate=logo').then(r => setLogo(r ?? null))
-    api(QS_BLOCOS).then(r => setData(r ?? null))
+    api(QS_BLOCOS + '&populate[marcas]=true')
+      .then(r => r ?? api(QS_BLOCOS))
+      .then(r => setData(r ?? null))
+    // Mesma chamada que o Menu já faz (e cacheia), então o bloco das marcas
+    // não custa nenhuma requisição a mais.
+    fetchMenuData().then(d => setMarcas(d?.agencias ?? []))
   }, [])
 
   const pronto = data !== undefined && logo !== undefined
@@ -155,6 +172,7 @@ export default function QuemSomosPage() {
   const foto          = data?.foto           ?? {}
   const daEra         = data?.da_era         ?? {}
   const contentDriven = data?.content_driven ?? {}
+  const blocoMarcas   = data?.marcas         ?? {}
 
   const tituloAcima  = abertura.titulo_acima
   const textoIntro   = abertura.texto
@@ -169,6 +187,8 @@ export default function QuemSomosPage() {
   const mostrarImagem        = foto.mostrar          !== false && !!imagem
   const mostrarEra           = daEra.mostrar         !== false
   const mostrarContentDriven = contentDriven.mostrar !== false
+  // O NossasMarcas já some sozinho quando não há marca com conteúdo
+  const mostrarMarcas        = blocoMarcas.mostrar    !== false
 
   return (
     <div className="qs-page">
@@ -255,6 +275,15 @@ export default function QuemSomosPage() {
           )}
 
         </div>
+      )}
+
+      {/* ── Bloco 5: nossas marcas ── */}
+      {mostrarMarcas && (
+        <NossasMarcas
+          titulo={blocoMarcas.titulo}
+          texto={blocoMarcas.texto}
+          marcas={marcas}
+        />
       )}
 
       <div ref={footerRef}><Menu /></div>

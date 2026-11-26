@@ -1,0 +1,97 @@
+/* ── RODAPÉ PRETO DA HOME ──────────────────────────────────────────────────
+   Três colunas: marca, atalhos de contato e (redes + endereço).
+
+   As proporções são as da arte — a marca ocupa a primeira fatia, os atalhos a
+   segunda (maior) e o contato a terceira (maior ainda). O espaçamento sai do
+   tamanho das próprias colunas, por isso não há `gap`: com `gap` + colunas
+   automáticas, a terceira começava bem antes do ponto do desenho.
+   As três se alinham pelo centro, também como na arte. */
+
+.rodape-home {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr 2fr;
+  align-items: center;
+  /* mesma régua lateral do resto da página: a marca do rodapé nasce na
+     vertical do logo tv1 lá em cima */
+  padding: clamp(56px, 8vw, 130px) var(--home-gutter, 64px);
+  background: #000001;
+  color: #fff;
+  font-family: 'Gilroy', sans-serif;
+}
+
+.rodape-home__marca img {
+  width: clamp(96px, 11.2vw, 230px);
+  height: auto;
+  display: block;
+  /* a marca é preta no arquivo; aqui ela precisa sair branca */
+  filter: brightness(0) invert(1);
+}
+
+.rodape-home__links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rodape-home__link {
+  font-size: clamp(16px, 1.35vw, 26px);
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+
+.rodape-home__link:hover {
+  opacity: 0.55;
+}
+
+.rodape-home__redes {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 0.9vw, 17px);
+  margin-bottom: clamp(12px, 1.1vw, 22px);
+}
+
+.rodape-home__redes img {
+  width: clamp(20px, 1.6vw, 30px);
+  height: clamp(20px, 1.6vw, 30px);
+  object-fit: contain;
+  display: block;
+  filter: brightness(0) invert(1);
+  transition: opacity 0.2s ease;
+}
+
+.rodape-home__redes a:hover img {
+  opacity: 0.6;
+}
+
+.rodape-home__endereco {
+  margin: 0;
+  max-width: 44ch;
+  font-size: clamp(14px, 1.15vw, 22px);
+  font-weight: 400;
+  line-height: 1.45;
+  /* o endereço vem do CMS numa linha só; a quebra é do layout */
+  white-space: pre-line;
+}
+
+/* Uma linha menor e mais discreta que o endereço: é informação legal, não
+   algo que o visitante procura. */
+.rodape-home__cnpj {
+  margin: 6px 0 0;
+  font-size: clamp(12px, 0.95vw, 18px);
+  font-weight: 400;
+  line-height: 1.45;
+  opacity: 0.6;
+}
+
+@media (max-width: 768px) {
+  .rodape-home {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: 32px;
+    padding: 48px var(--home-gutter, 20px);
+  }
+}

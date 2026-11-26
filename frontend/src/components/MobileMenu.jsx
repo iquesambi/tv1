@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useGoTo } from '../transition.jsx'
 import { fetchMenuData } from './Menu.jsx'
+import { getContatoLinks } from '../utils/contato.js'
 import './MobileMenu.css'
 
 const STRAPI = 'https://tv1-53ev.onrender.com'
@@ -19,6 +20,7 @@ export default function MobileMenu({ logo, logoFiltro = 'brightness(0)' }) {
   const [aberto, setAberto] = useState(false)
   const [agencias, setAgencias] = useState(null)
   const [redes, setRedes]   = useState(null)
+  const [nav, setNav]       = useState(null)
   const goTo = useGoTo()
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export default function MobileMenu({ logo, logoFiltro = 'brightness(0)' }) {
       if (!d) return
       setAgencias(d.agencias)
       setRedes(d.redes)
+      setNav(d.nav)
     })
   }, [])
 
@@ -66,16 +69,18 @@ export default function MobileMenu({ logo, logoFiltro = 'brightness(0)' }) {
           </div>
 
           {/* Nav */}
+          {/* Mesma lista do CONTATO no desktop — nomes e destinos saem da
+              Navegação no Strapi (ver utils/contato.js) */}
           <nav className="mobile-menu__nav">
-            <button className="mobile-menu__nav-link" onClick={() => { goTo('/contato'); setAberto(false) }}>
-              Seja cliente
-            </button>
-            <button className="mobile-menu__nav-link" onClick={() => { goTo('/contato/trabalhe-conosco/formulario'); setAberto(false) }}>
-              Trabalhe conosco
-            </button>
-            <button className="mobile-menu__nav-link" onClick={() => { goTo('/contato/outros-assuntos'); setAberto(false) }}>
-              Outros assuntos
-            </button>
+            {getContatoLinks(nav).map((link, i) => (
+              <button
+                key={i}
+                className="mobile-menu__nav-link"
+                onClick={() => { goTo(link.url); setAberto(false) }}
+              >
+                {link.label}
+              </button>
+            ))}
           </nav>
 
           {/* Marcas */}

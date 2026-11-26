@@ -34,7 +34,11 @@
 
 .home {
   background: #ffffff;
-  width: 100vw;
+  /* 100% e não 100vw: agora que a home rola, existe barra de rolagem vertical,
+     e 100vw a inclui — a primeira dobra ficava ~15px mais larga que o resto da
+     página, criando rolagem horizontal e jogando a régua da direita (onde o
+     menu termina) pra fora do alinhamento com os blocos de baixo. */
+  width: 100%;
   height: 100vh;
   overflow: hidden;
   position: relative;
@@ -63,6 +67,14 @@ body.camera-ativa .home > *:not(.home__menu-mobile) {
 }
 body.camera-ativa .footer-branco {
   background: transparent;
+}
+/* O que fica abaixo da primeira dobra da home some junto: a câmera expande de
+   um retângulo pequeno até a tela inteira, e durante essa animação a página
+   não pode aparecer por baixo. */
+body.camera-ativa .marcas,
+body.camera-ativa .rodape-home {
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
 body.camera-ativa .footer-branco > * {
   opacity: 0;
@@ -226,10 +238,9 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 
 .home__submenu {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
+  /* inset em vez de 100vw/100vh: o overlay cobre a janela sem contar a barra
+     de rolagem, que nesta página existe — ver a nota em .home */
+  inset: 0;
   overflow: hidden;
   pointer-events: none;
   z-index: 10;
@@ -306,21 +317,7 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
   opacity: 1;
 }
 
-
-/* ── RODAPÉ ───────────────────────────── */
-
-.home__bottom {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 24px 40px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  z-index: 3;
-}
+/* ── CONTATO E REDES DO TOPO ──────────── */
 
 .home__contato {
   font-size: 21.6px;
@@ -335,34 +332,6 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 
 .home__contato:hover { opacity: 0.6; }
 .home__contato--inativo { opacity: 0.3; cursor: default; pointer-events: none; }
-
-.home__marcas-mobile {
-  display: none;
-}
-
-/* Marcas */
-
-.home__marcas {
-  display: flex;
-  align-items: center;
-  gap: 48px;
-  padding: 16px 32px;
-  position: relative;
-  transition: opacity 0.4s ease;
-}
-
-.home__marcas--oculto {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.home__marcas img {
-  height: 16px;
-  width: auto;
-  object-fit: contain;
-  display: block;
-  /* logos com cores originais */
-}
 
 /* Redes */
 
@@ -437,7 +406,6 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
   transition: opacity 0.2s;
 }
 
-
 /* ── HAMBURGUER (desktop: oculto) ─────── */
 
 .home__hamburger {
@@ -490,7 +458,6 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 .footer-branco__camera-mobile ~ .home__camera__label {
   width: 144px; /* câmera 135px */
 }
-
 
 /* .home__camera-wrap:hover .home__camera__label { opacity: 1; } */
 
@@ -727,7 +694,6 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
     transition: opacity 0.3s ease;
   }
 
-
   .home__camera--mobile img,
   .home__camera--mobile video {
     height: 162px;
@@ -795,34 +761,6 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
     opacity: 0.4;
   }
 
-  /* ── Rodapé ── */
-  .home__bottom {
-    display: none;
-  }
-
-  .home__marcas-mobile {
-    display: block;
-    position: absolute;
-    bottom: 40px;
-    left: 0;
-    right: 0;
-    z-index: 3;
-  }
-
-  .home__marcas-mobile .home__menu-mobile__marcas {
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 20px 24px;
-    padding: 0 20px 32px;
-  }
-
-  .home__marcas-mobile .home__menu-mobile__marcas a {
-    justify-content: center;
-  }
-
-  .home__marcas-mobile .home__menu-mobile__marcas img {
-    height: calc(14px * var(--logo-escala-mobile, 1));
-  }
-
   /* Câmera: contain no mobile pra não cortar */
   .camera-overlay-video {
     object-fit: contain !important;
@@ -868,11 +806,6 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
     object-fit: contain;
   }
 
-  /* Oculta marcas mobile quando submenu está aberto */
-  .home__marcas-mobile--oculto {
-    display: none !important;
-  }
-
   /* Pessoas submenu — nomes nunca cortados (fonte segue inline, via JS) */
   .home__submenu-link--wrap {
     white-space: normal !important;
@@ -882,3 +815,282 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   HOME — LAYOUT NOVO (headline à esquerda, menu à direita)
+   ──────────────────────────────────────────────────────────────────────────
+   TUDO aqui está escopado em `.home` de propósito. O mesmo componente (Menu)
+   e as mesmas classes .home__nav* / .home__submenu* são reaproveitados no
+   rodapé de TODAS as outras páginas (.footer-branco), onde o menu continua
+   gigante, em itálico e centralizado. Sem o escopo, mexer na home mexeria no
+   rodapé do site inteiro — é o risco principal desta mudança.
+   Os tamanhos de fonte do nav espelham navFontSizeFor(..., home=true) no
+   Menu.jsx: se mudar um, mude o outro.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Margem lateral única da home inteira, no :root porque os blocos abaixo da
+   primeira dobra (Nossas Marcas, rodapé preto) ficam FORA do .home e precisam
+   da mesma régua: o logo tv1, a headline, o menu, os logos das marcas e a
+   marca do rodapé têm que nascer todos na mesma vertical. */
+:root {
+  --home-gutter: clamp(24px, 4vw, 64px);
+  --home-regua: rgba(0, 0, 1, 0.18);
+}
+
+/* ── TOPO ─────────────────────────────── */
+
+.home .home__top {
+  padding: 22px var(--home-gutter);
+  align-items: center;
+}
+
+/* Régua fina sob o topo, recuada na mesma margem do conteúdo */
+.home .home__top::after {
+  content: '';
+  position: absolute;
+  left: var(--home-gutter);
+  right: var(--home-gutter);
+  bottom: 0;
+  height: 1px;
+  background: var(--home-regua);
+}
+
+.home__top-direita {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.2vw, 36px);
+}
+
+/* Câmera menor que no rodapé: aqui ela divide a linha do topo com o contato
+   e as redes, e não pode passar da régua */
+.home .home__camera-wrap {
+  margin-top: 0;
+}
+
+.home .home__camera img,
+.home .home__camera video {
+  height: 80px;
+}
+
+.home .home__camera__label {
+  width: 86px;
+}
+
+.home .home__contato {
+  font-size: clamp(13px, 1.05vw, 17px);
+  letter-spacing: 0.02em;
+}
+
+.home .home__redes {
+  gap: 14px;
+}
+
+.home .home__redes img {
+  width: 19px;
+  height: 19px;
+}
+
+/* ── HEADLINE (esquerda) ──────────────── */
+
+.home__hero {
+  position: absolute;
+  /* mesma âncora do nav (.home .home__nav) — os dois blocos do miolo ficam
+     opticamente na mesma linha */
+  top: 55%;
+  left: var(--home-gutter);
+  /* ~55% da largura, como na arte: a headline vai da régua da esquerda até
+     pouco antes do menu. O teto evita que ela encoste no menu em telas muito
+     largas. */
+  width: min(55vw, 1100px);
+  transform: translateY(-50%);
+  text-align: center;
+  z-index: 4;
+  transition: opacity 0.4s ease;
+}
+
+/* O submenu é um overlay de tela cheia e a seção de contato troca o miolo
+   inteiro — nos dois casos a headline sai de cena */
+.home__hero--oculto {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── NAV (direita) ────────────────────── */
+
+.home .home__nav {
+  /* 55% e não os 47% do rodapé — precisa bater com navTopAnchor no Menu.jsx */
+  top: 55%;
+  left: auto;
+  right: var(--home-gutter);
+  transform: translateY(-50%);
+  align-items: flex-end;
+}
+
+.home .home__nav-item {
+  align-items: flex-end;
+}
+
+.home .home__nav-link {
+  font-style: normal;
+  text-align: right;
+  line-height: 0.85;
+  letter-spacing: -0.01em;
+  font-size: min(clamp(34px, 4.7vw, 100px), calc(46vh / var(--nav-count, 4) / 0.85));
+}
+
+/* ── SUBMENU — acompanha o menu, encostado à direita ── */
+
+/* .home__submenu-center é column: o justify-content dele é alinhamento
+   VERTICAL e vem inline do JS. Aqui só mexe no horizontal (align-items) */
+.home .home__submenu-window {
+  justify-content: flex-end;
+}
+
+.home .home__submenu-window,
+.home .home__submenu-center {
+  padding-right: var(--home-gutter);
+}
+
+.home .home__submenu-list,
+.home .home__submenu-center {
+  align-items: flex-end;
+}
+
+.home .home__submenu-link {
+  font-style: normal;
+  text-align: right;
+}
+
+/* ── SEÇÃO DE CONTATO — mesma régua do nav ── */
+
+.home .home__nav--contato {
+  top: 55% !important;
+  transform: translateY(-50%) !important;
+}
+
+.home .home__nav-contato {
+  align-items: flex-end;
+  animation-name: contato-slide-in-direita;
+}
+
+.home .home__nav-link--contato {
+  font-style: normal;
+  text-align: right;
+  font-size: min(clamp(34px, 4.7vw, 100px), calc(46vh / 3 / 0.85));
+}
+
+/* entra da direita, já que o bloco agora está encostado nesse lado */
+@keyframes contato-slide-in-direita {
+  from { opacity: 0; transform: translateX(60px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ── FECHO DA PRIMEIRA DOBRA ──────────── */
+
+/* A régua que antes ficava acima da faixa de logos. Com a faixa fora (as
+   marcas têm seção própria logo abaixo), ela passou a ser desenhada no
+   próprio .home — é o que marca onde a primeira tela termina e a rolagem
+   começa. */
+.home::after {
+  content: '';
+  position: absolute;
+  left: var(--home-gutter);
+  right: var(--home-gutter);
+  bottom: 0;
+  height: 1px;
+  background: var(--home-regua);
+  pointer-events: none;
+}
+
+/* ── MOBILE ───────────────────────────── */
+
+@media (max-width: 768px) {
+  /* no mobile a régua lateral encolhe pra 20px — mesmo valor do padding do
+     cabeçalho e das bordas da headline */
+  :root {
+    --home-gutter: 20px;
+  }
+
+  /* contato, redes e câmera do topo já vivem no menu do hambúrguer */
+  .home__top-direita {
+    display: none;
+  }
+
+  .home .home__top {
+    padding: 16px 20px;
+  }
+
+  /* Câmera encolhe: no mobile o miolo é uma pilha — câmera, headline, menu */
+  .home .home__camera--mobile {
+    top: 19%;
+  }
+
+  .home .home__camera--mobile img,
+  .home .home__camera--mobile video {
+    height: 112px;
+  }
+
+  .home__hero {
+    /* headline e menu centrados no espaço entre a câmera e a régua que fecha
+       a dobra — o vão de cima e o de baixo ficam iguais */
+    top: 43%;
+    left: 20px;
+    right: 20px;
+    width: auto;
+    transform: none;
+  }
+
+  /* desce pra 74% — precisa bater com navTopAnchor no Menu.jsx */
+  .home .home__nav {
+    top: 74%;
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    align-items: center;
+  }
+
+  .home .home__nav-item {
+    align-items: center;
+  }
+
+  .home .home__nav-link {
+    font-size: clamp(28px, 8.8vw, 44px);
+    line-height: 1;
+    text-align: center;
+    font-style: normal;
+  }
+
+  /* no mobile o menu volta pro centro, e o submenu com ele */
+  .home .home__submenu-window {
+    justify-content: center;
+  }
+
+  .home .home__submenu-window,
+  .home .home__submenu-center {
+    padding-right: 0;
+  }
+
+  .home .home__submenu-list,
+  .home .home__submenu-center {
+    align-items: center;
+  }
+
+  .home .home__submenu-link {
+    text-align: center;
+  }
+
+  .home .home__nav-contato {
+    align-items: center;
+  }
+
+  /* O bloco do contato herdava o transform do desktop, que só tem o eixo Y
+     (lá o nav está encostado à direita e não precisa de X). No mobile o nav
+     é centrado com left: 50%, então sem o -50% em X ele saía meia tela pra
+     fora, cortado na borda direita. */
+  .home .home__nav--contato {
+    transform: translate(-50%, -50%) !important;
+  }
+
+  .home .home__nav-link--contato {
+    text-align: center;
+  }
+}

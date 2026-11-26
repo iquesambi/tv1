@@ -245,9 +245,20 @@
   white-space: pre-line;
 }
 
+/* O bloco "Nossas Marcas" tem CSS próprio, em NossasMarcas.css — é o mesmo
+   usado na home. A única coisa que muda aqui é a régua lateral: a home tem a
+   dela, esta página usa os mesmos 80px dos outros blocos. */
+.qs-page {
+  --marcas-gutter: 80px;
+}
+
 /* ── RESPONSIVO ─────────────────────── */
 
 @media (max-width: 768px) {
+  .qs-page {
+    --marcas-gutter: 24px;
+  }
+
   .qs-dobra {
     height: auto;
     min-height: 100vh;
@@ -289,4 +300,5 @@
   .qs-footer-dark__tagline {
     font-size: 32px;
   }
+
 }
