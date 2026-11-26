@@ -786,13 +786,11 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // Centro y natural do item i (.home__nav está com top 47% no desktop,
   // mas 55% no breakpoint mobile — precisa bater com o CSS exatamente,
   // senão os itens "abaixo" calculam a posição errada e saem da tela).
-  // Na home mobile o menu desce pra 74%: acima dele ficam a câmera e a
-  // headline, empilhadas (ver .home .home__nav no breakpoint mobile). No
-  // desktop a home usa 55% (e não os 47% do rodapé): com o bloco em 47% sobrava
-  // um vazio grande embaixo da dobra e tudo ficava empurrado pro topo.
-  const navTopAnchor = vw <= 768
-    ? (isHome ? 0.74 : 0.55)
-    : (isHome ? 0.55 : 0.47)
+  // No mobile a home não tem headline (ver .home .home__hero no breakpoint):
+  // a dobra é câmera e menu, e o menu fica onde sempre esteve, nos 55%. No
+  // desktop a home usa 55% também (e não os 47% do rodapé): com o bloco em 47%
+  // sobrava um vazio grande embaixo da dobra e tudo ficava empurrado pro topo.
+  const navTopAnchor = vw <= 768 ? 0.55 : (isHome ? 0.55 : 0.47)
   const naturalCenter = (i) => vh * navTopAnchor + (i - (N - 1) / 2) * itemH
 
   // Quando um menu é aberto, os outros itens saem de cena: o de cima mais

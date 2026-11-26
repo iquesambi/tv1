@@ -13,9 +13,13 @@ import './HomeHeadline.css'
  *    virar um chunk à parte e não pesar no bundle de quem nunca abre a home.
  *    A animação só aparece depois de montada (evento DOMLoaded), então nunca
  *    há um buraco vazio no lugar da headline enquanto o .json baixa;
- *  - `prefers-reduced-motion` → fica no texto e nem chega a baixar a lib. É o
- *    fallback mais honesto aqui: o texto é exatamente o que a animação escreve,
- *    então quem pediu menos movimento não perde nenhum conteúdo.
+ *  - `prefers-reduced-motion` ou tela de celular → fica no texto e nem chega a
+ *    baixar a lib. É o fallback mais honesto aqui: o texto é exatamente o que
+ *    a animação escreve, então ninguém perde conteúdo. No mobile a decisão é
+ *    de layout: ali a headline divide a tela com a câmera e o menu, e a
+ *    animação (desenhada pra caixa larga do desktop) não tem onde respirar —
+ *    a primeira dobra volta a ser a de antes dela. O resto da home mobile
+ *    segue igual, com marcas e rodapé rolando abaixo.
  *
  * O texto fica SEMPRE no fluxo (só invisível quando a animação sobe) — é ele
  * que define a altura do bloco. Assim a animação, que é posicionada por cima,
@@ -70,6 +74,28 @@ function reenquadrar(anim, svg) {
   return largura / altura
 }
 
+const SEM_MOVIMENTO = '(prefers-reduced-motion: reduce)'
+const CELULAR       = '(max-width: 768px)'
+
+const naoAnimar = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+  (window.matchMedia(SEM_MOVIMENTO).matches || window.matchMedia(CELULAR).matches)
+
+// Observa as duas condições em vez de ler uma vez só: a largura muda no meio
+// da sessão (girar o aparelho, redimensionar a janela) e a headline tem que
+// acompanhar, senão fica animação presa num layout que não é dela.
+function useSemAnimacao() {
+  const [sem, setSem] = useState(naoAnimar)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const consultas = [window.matchMedia(SEM_MOVIMENTO), window.matchMedia(CELULAR)]
+    const aoMudar = () => setSem(naoAnimar())
+    consultas.forEach(c => c.addEventListener('change', aoMudar))
+    return () => consultas.forEach(c => c.removeEventListener('change', aoMudar))
+  }, [])
+  return sem
+}
+
 export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
   const boxRef = useRef(null)
   const [animPronta, setAnimPronta] = useState(false)
@@ -77,14 +103,10 @@ export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
   // dar a altura do bloco quando a animação sobe, no lugar do texto
   const [proporcao, setProporcao] = useState(null)
 
-  // Lido uma vez só: o layout da home não muda no meio da sessão por causa
-  // disso, e re-renderizar a headline a cada toggle do sistema não vale o
-  // custo de ficar observando a media query.
-  const reduzido = typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  const semAnimacao = useSemAnimacao()
 
   useEffect(() => {
-    if (!src || reduzido) return
+    if (!src || semAnimacao) return
 
     let anim = null
     let cancelado = false
@@ -129,20 +151,25 @@ export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
       aborto.abort()
       anim?.destroy()
     }
-  }, [src, reduzido])
+  }, [src, semAnimacao])
 
   const label = [titulo, destaque].filter(Boolean).join(' ')
   if (!label && !src) return null
 
+  // Quem já tinha a animação montada e estreitou a janela volta pro texto na
+  // hora: o efeito acima destrói a animação, e aqui o estado dela deixa de
+  // valer — sem precisar de um segundo setState só pra desfazer.
+  const animVisivel = animPronta && !semAnimacao
+
   return (
-    <div className={`home-headline${animPronta ? ' home-headline--animada' : ''}`}>
+    <div className={`home-headline${animVisivel ? ' home-headline--animada' : ''}`}>
       <div
         ref={boxRef}
         className="home-headline__lottie"
-        style={animPronta && proporcao ? { aspectRatio: proporcao } : undefined}
+        style={animVisivel && proporcao ? { aspectRatio: proporcao } : undefined}
         role="img"
-        aria-label={animPronta ? (label || undefined) : undefined}
-        aria-hidden={animPronta ? undefined : true}
+        aria-label={animVisivel ? (label || undefined) : undefined}
+        aria-hidden={animVisivel ? undefined : true}
       />
       <h1 className="home-headline__texto">
         {/* `|` marca a quebra de linha, mesma convenção dos labels do menu —
