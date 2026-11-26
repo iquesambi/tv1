@@ -48,7 +48,13 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  justify-content: center;
+  /* "safe": centraliza normalmente, mas volta a alinhar pelo topo quando o
+     conteúdo não cabe. Sem isso, o excesso era dividido entre topo e base
+     e a parte de cima ficava fora da área visível — e, por rolar, também
+     inalcançável. A primeira tinta a sumir era o acento do breadcrumb,
+     que é o ponto mais alto da linha (o "É" de NESTLÉ, o "Ê" de
+     EXCELÊNCIA). */
+  justify-content: safe center;
   overflow-y: auto;
   overflow-x: hidden;
 }

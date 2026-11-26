@@ -29,6 +29,11 @@
       "type": "component",
       "repeatable": false,
       "component": "quem-somos.content-driven"
+    },
+    "marcas": {
+      "type": "component",
+      "repeatable": false,
+      "component": "quem-somos.marcas"
     }
   }
 }

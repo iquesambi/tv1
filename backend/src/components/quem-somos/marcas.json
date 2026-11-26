@@ -1,0 +1,12 @@
+{
+  "collectionName": "components_quem_somos_marcas",
+  "info": { "displayName": "Nossas Marcas", "icon": "apps" },
+  "attributes": {
+    "mostrar": { "type": "boolean", "default": true },
+    "titulo": { "type": "string" },
+    "texto": {
+      "type": "text",
+      "description": "Chamada curta à direita do título. As marcas da lista vêm de Agência / Marca — o texto de cada uma é editado lá."
+    }
+  }
+}

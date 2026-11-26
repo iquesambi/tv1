@@ -26,6 +26,14 @@
         "images"
       ]
     },
+    "titulo": {
+      "type": "string",
+      "description": "Posicionamento da marca, usado no bloco \"Nossas Marcas\" do Quem Somos."
+    },
+    "texto": {
+      "type": "text",
+      "description": "Descrição da marca, usada no bloco \"Nossas Marcas\" do Quem Somos."
+    },
     "url_externa": {
       "type": "string"
     },
