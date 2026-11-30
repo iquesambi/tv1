@@ -31,8 +31,8 @@
       "description": "Posicionamento da marca, usado no bloco \"Nossas Marcas\" do Quem Somos."
     },
     "texto": {
-      "type": "text",
-      "description": "Descrição da marca, usada no bloco \"Nossas Marcas\" do Quem Somos."
+      "type": "richtext",
+      "description": "Descrição da marca, usada no bloco \"Nossas Marcas\" (home e Quem Somos) e no topo da timeline de cases. Enter quebra a linha; linha em branco separa parágrafos."
     },
     "url_externa": {
       "type": "string"

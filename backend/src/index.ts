@@ -2,6 +2,7 @@ import { importarCloudinary } from './cloudinary-import';
 import { restaurarEspecialidades } from './restore-especialidades';
 import { midiasNaoUsadas } from './midias-nao-usadas';
 import { backfillClienteVisivel } from './backfill-cliente-visivel';
+import { migrarTextosMarcas } from './migrar-textos-marcas';
 import { casesTimelineRoute, invalidarCasesTimelineCache } from './cases-timeline-cache';
 import { menuDataRoute, invalidarMenuDataCache } from './menu-data-cache';
 import { clientesGridRoute, invalidarClientesGridCache } from './clientes-grid-cache';
@@ -36,6 +37,12 @@ export default {
         method: 'GET',
         path: '/api/backfill-cliente-visivel',
         handler: (ctx) => backfillClienteVisivel(ctx),
+        config: { auth: false },
+      },
+      {
+        method: 'GET',
+        path: '/api/migrar-textos-marcas',
+        handler: (ctx) => migrarTextosMarcas(ctx),
         config: { auth: false },
       },
       {

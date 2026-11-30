@@ -32,9 +32,10 @@
     },
     "home_animacao": {
       "type": "media",
-      "multiple": false,
+      "multiple": true,
       "required": false,
-      "allowedTypes": ["files"]
+      "allowedTypes": ["files"],
+      "description": "Animações (.json do Lottie) da headline da home. Mais de um arquivo toca em sequência, na ordem da lista, em loop. Vazio usa as versionadas no front."
     },
     "home_marcas": {
       "type": "component",
