@@ -1,8 +1,28 @@
 {
   "collectionName": "components_quem_somos_fotos",
-  "info": { "displayName": "Foto", "icon": "picture" },
+  "info": {
+    "displayName": "Foto",
+    "icon": "picture"
+  },
   "attributes": {
-    "mostrar": { "type": "boolean", "default": true },
-    "imagem": { "type": "media", "multiple": false, "allowedTypes": ["images"] }
+    "mostrar": {
+      "type": "boolean",
+      "default": true
+    },
+    "imagem": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "imagens": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": [
+        "images"
+      ],
+      "description": "Mais fotos pro mesmo lugar. A cada visita o site sorteia uma entre estas e a Imagem acima (sem repetir a da visita anterior)."
+    }
   }
 }

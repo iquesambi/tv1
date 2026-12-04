@@ -1,9 +1,22 @@
 {
   "collectionName": "components_quem_somos_marcas",
-  "info": { "displayName": "Nossas Marcas", "icon": "apps" },
+  "info": {
+    "displayName": "Nossas Marcas",
+    "icon": "apps"
+  },
   "attributes": {
-    "mostrar": { "type": "boolean", "default": true },
-    "titulo": { "type": "string" },
+    "mostrar": {
+      "type": "boolean",
+      "default": true
+    },
+    "mostrar_logos": {
+      "type": "boolean",
+      "default": true,
+      "description": "Desligado, o bloco mostra só o título e o texto de cada marca, sem os logos. Vale só no Quem Somos."
+    },
+    "titulo": {
+      "type": "string"
+    },
     "texto": {
       "type": "text",
       "description": "Chamada curta à direita do título. As marcas da lista vêm de Agência / Marca — o texto de cada uma é editado lá."
