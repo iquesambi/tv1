@@ -3,6 +3,7 @@ import { restaurarEspecialidades } from './restore-especialidades';
 import { midiasNaoUsadas } from './midias-nao-usadas';
 import { backfillClienteVisivel } from './backfill-cliente-visivel';
 import { migrarTextosMarcas } from './migrar-textos-marcas';
+import { parearMarcasEspecialidades } from './parear-marcas-especialidades';
 import { casesTimelineRoute, invalidarCasesTimelineCache } from './cases-timeline-cache';
 import { menuDataRoute, invalidarMenuDataCache } from './menu-data-cache';
 import { clientesGridRoute, invalidarClientesGridCache } from './clientes-grid-cache';
@@ -43,6 +44,12 @@ export default {
         method: 'GET',
         path: '/api/migrar-textos-marcas',
         handler: (ctx) => migrarTextosMarcas(ctx),
+        config: { auth: false },
+      },
+      {
+        method: 'GET',
+        path: '/api/parear-marcas-especialidades',
+        handler: (ctx) => parearMarcasEspecialidades(ctx),
         config: { auth: false },
       },
       {
