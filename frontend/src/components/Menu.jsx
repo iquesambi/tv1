@@ -4,7 +4,7 @@ import axios from 'axios'
 import { useGoTo, useStartCamera, useCameraAtiva } from '../transition.jsx'
 import { CAMERA_START_TIME } from '../cameraConfig.js'
 import { prefetchCases, casesAnchorDisponivel } from '../pages/CasesPage.jsx'
-import { CAMERA_WEBM, CAMERA_MOV } from '../videos.js'
+import { CAMERA_WEBM, CAMERA_MOV, CAMERA_POSTER } from '../videos.js'
 import HomeHeadline from './HomeHeadline.jsx'
 import { getContatoLinks } from '../utils/contato.js'
 import '../App.css'
@@ -36,7 +36,19 @@ const PINGPONG_START = 10 / 30       // frame 10 — posição de repouso
 const PINGPONG_END   = CAMERA_START_TIME
 const PINGPONG_HOLD  = 1000          // ms no pico
 
+// Enquanto o vídeo não está pronto, a câmera é a imagem de repouso, pintada no
+// fundo do próprio <video>. O object-position tira o vídeo de vista até ele
+// parar no quadro de repouso, pra troca não piscar.
+const CAMERA_PARADA = {
+  aspectRatio: '1572 / 1316',
+  background: `url("${CAMERA_POSTER}") center / 100% 100% no-repeat`,
+  objectPosition: '-9999px 0',
+}
+
 function CameraVideo() {
+  const [pronto, setPronto] = useState(false)
+  const prontoRef  = useRef(false)
+  const pedidoRef  = useRef(false)
   const videoRef   = useRef(null)
   const dirRef     = useRef(1)
   const waitRef    = useRef(false)
@@ -88,6 +100,7 @@ function CameraVideo() {
 
     const onEnter = () => {
       hoveredRef.current = true
+      if (!prontoRef.current) { carregar(); return }
       clearTimeout(timerRef.current)
       cancelAnimationFrame(rafRef.current)
       if (video.currentTime < PINGPONG_END) {
@@ -102,6 +115,7 @@ function CameraVideo() {
 
     const onLeave = () => {
       hoveredRef.current = false
+      if (!prontoRef.current) return
       clearTimeout(timerRef.current)
       waitRef.current = false
       dirRef.current  = -1
@@ -109,14 +123,28 @@ function CameraVideo() {
       rafRef.current  = requestAnimationFrame(step)
     }
 
-    video.addEventListener('mouseenter', onEnter)
-    video.addEventListener('mouseleave', onLeave)
+    // No toque não há hover: o tap vai direto pra transição (transition.jsx),
+    // que carrega o próprio vídeo.
+    if (window.matchMedia('(hover: hover)').matches) {
+      video.addEventListener('mouseenter', onEnter)
+      video.addEventListener('mouseleave', onLeave)
+    }
+
+    const emRepouso = () => {
+      prontoRef.current = true
+      setPronto(true)
+      if (hoveredRef.current) onEnter()
+    }
 
     // O play()/pause() continua necessário: sem ele o Safari não decodifica o
     // primeiro frame e a câmera aparece como um retângulo vazio. A diferença é
     // que agora paramos na posição de repouso em vez de emendar um ciclo.
     const primeAndRest = () => {
-      const parar = () => { video.pause(); video.currentTime = PINGPONG_START }
+      const parar = () => {
+        video.pause()
+        video.addEventListener('seeked', emRepouso, { once: true })
+        video.currentTime = PINGPONG_START
+      }
       const p = video.play()
       if (p && typeof p.then === 'function') {
         p.then(parar).catch(parar)
@@ -125,10 +153,13 @@ function CameraVideo() {
       }
     }
 
-    if (video.readyState >= 2) {
-      primeAndRest()
-    } else {
+    // Só no primeiro hover, nunca ao montar: o menu está em toda página, e
+    // carregar aqui baixaria o vídeo pra quem nem chega perto da câmera.
+    const carregar = () => {
+      if (pedidoRef.current) return
+      pedidoRef.current = true
       video.addEventListener('loadeddata', primeAndRest, { once: true })
+      video.preload = 'auto'
       video.load()
     }
 
@@ -136,13 +167,14 @@ function CameraVideo() {
       cancelAnimationFrame(rafRef.current)
       clearTimeout(timerRef.current)
       video.removeEventListener('loadeddata', primeAndRest)
+      video.removeEventListener('seeked', emRepouso)
       video.removeEventListener('mouseenter', onEnter)
       video.removeEventListener('mouseleave', onLeave)
     }
   }, [])
 
   return (
-    <video ref={videoRef} muted playsInline preload="auto">
+    <video ref={videoRef} muted playsInline preload="none" style={pronto ? undefined : CAMERA_PARADA}>
       {/* .mov primeiro: Safari usa HEVC alpha (formato correto). Chrome/Firefox não
           suportam hvc1 e pulam para o .webm automaticamente. */}
       <source src={CAMERA_MOV} type="video/mp4; codecs=hvc1" />

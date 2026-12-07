@@ -21,13 +21,13 @@ export function useCameraAtiva() {
 export function TransitionProvider({ children }) {
   const navigate = useNavigate()
   const [ativa, setAtiva] = useState(false)
-  const [cameraAnim, setCameraAnim] = useState(null) // null | { rect, expanded }
+  const [cameraAnim, setCameraAnim] = useState(null) // null | { rect, pronta, expanded }
   const timer = useRef(null)
   const overlayVideoRef = useRef(null)
-  const cameraTriggered = useRef(false)
 
   const goTo = useCallback((path, onNavigated, state) => {
     clearTimeout(timer.current)
+    setCameraAnim(null) // clicou em outro link com a câmera ainda carregando
     setAtiva(true)
     timer.current = setTimeout(() => {
       navigate(path, state ? { state } : undefined)
@@ -41,37 +41,58 @@ export function TransitionProvider({ children }) {
   }, [navigate])
 
   const startCamera = useCallback((rect) => {
-    cameraTriggered.current = false
     // Pré-busca a página de destino em paralelo com a animação do vídeo (~3s)
     prefetchQuarentaAnos()
-    setCameraAnim({ rect, expanded: false })
+    setCameraAnim(p => p ?? { rect, pronta: false, expanded: false })
   }, [])
 
   // Esconde o conteúdo do menu enquanto a câmera está ativa para que o alpha
   // do vídeo não mostre o texto do menu por trás durante a animação
   useEffect(() => {
-    if (cameraAnim) document.body.classList.add('camera-ativa')
+    if (cameraAnim?.pronta) document.body.classList.add('camera-ativa')
     else document.body.classList.remove('camera-ativa')
-  }, [!!cameraAnim])
+  }, [!!cameraAnim?.pronta])
 
-  // Play + expand logo após o overlay montar
+  // O vídeo só começa a baixar aqui (ou no hover da câmera, no desktop). Até
+  // ele tocar de fato, a página continua como está; aí sim ela some e o vídeo
+  // expande. Se não tocar (rede ruim, modo de pouca energia do iPhone), vai pra
+  // página sem a animação em vez de deixar o clique sem resposta.
   useEffect(() => {
-    if (!cameraAnim || cameraTriggered.current) return
-    cameraTriggered.current = true
-
     const video = overlayVideoRef.current
-    if (video) {
-      video.currentTime = CAMERA_START_TIME
-      video.playbackRate = 1.3
-      video.play().catch(() => {})
+    if (!cameraAnim || !video) return
+
+    let encerrado = false
+    const desistir = () => {
+      if (encerrado) return
+      encerrado = true
+      goTo('/quarenta-anos')
     }
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      setCameraAnim(p => p ? { ...p, expanded: true } : null)
-    }))
-  }, [cameraAnim])
+    const limite = setTimeout(desistir, 5000)
+
+    const comecar = () => {
+      if (encerrado) return
+      encerrado = true
+      clearTimeout(limite)
+      video.playbackRate = 1.3
+      setCameraAnim(p => p ? { ...p, pronta: true } : null)
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        setCameraAnim(p => p ? { ...p, expanded: true } : null)
+      }))
+    }
+    video.addEventListener('playing', comecar, { once: true })
+
+    video.currentTime = CAMERA_START_TIME
+    video.play().catch(desistir)
+
+    return () => {
+      encerrado = true
+      clearTimeout(limite)
+      video.removeEventListener('playing', comecar)
+    }
+  }, [!!cameraAnim, goTo])
 
   return (
-    <Ctx.Provider value={{ goTo, startCamera, cameraAtiva: !!cameraAnim }}>
+    <Ctx.Provider value={{ goTo, startCamera, cameraAtiva: !!cameraAnim?.pronta }}>
       {children}
       <div className={`cartela ${ativa ? 'cartela--ativa' : ''}`} />
       {cameraAnim && (
@@ -83,6 +104,8 @@ export function TransitionProvider({ children }) {
           style={{
             position: 'fixed',
             zIndex: 9999,
+            opacity: cameraAnim.pronta ? 1 : 0,
+            pointerEvents: cameraAnim.pronta ? 'auto' : 'none',
             objectFit: 'cover',
             transition: 'top 0.75s cubic-bezier(0.4,0,0.2,1), left 0.75s cubic-bezier(0.4,0,0.2,1), width 0.75s cubic-bezier(0.4,0,0.2,1), height 0.75s cubic-bezier(0.4,0,0.2,1)',
             top:    cameraAnim.expanded ? 0 : `${cameraAnim.rect.top}px`,
