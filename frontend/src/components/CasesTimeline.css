@@ -148,6 +148,17 @@
   animation: cases-marca-entra 0.45s ease both;
 }
 
+/* Mesmo caso do bloco "Nossas Marcas": o texto vem do rich text do CMS e traz
+   os próprios parágrafos. Alinhamento, balance e corpo descem por herança do
+   contêiner; aqui só zeramos a margem. */
+.cases-timeline__marca-texto p {
+  margin: 0;
+}
+
+.cases-timeline__marca-texto p + p {
+  margin-top: 0.8em;
+}
+
 .cases-timeline--escuro .cases-timeline__marca-texto {
   color: #fff;
 }

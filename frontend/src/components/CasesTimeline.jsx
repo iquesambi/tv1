@@ -4,7 +4,7 @@ import { useGoTo } from '../transition.jsx'
 import MobileMenu from '../components/MobileMenu.jsx'
 import { fetchMenuData } from './Menu.jsx'
 import { textoDaMarca } from '../utils/marcas.js'
-import { semViuvas } from '../utils/texto.js'
+import { markdownParaHtml } from '../utils/texto.js'
 import '../pages/ClientePage.css'
 import './CasesTimeline.css'
 
@@ -40,7 +40,7 @@ const capaUrl = (obj) => {
 const MARCA_PADRAO_DA_ESPECIALIDADE = {
   'live-marketing': 'tv1-live',
   'conteudo':       'curious',
-  'advertising':    null,
+  'advertising':    'curious',
   'incentivos':     'atlas-one',
   'tecnologia':     'x-lab',
   'retail-media':   'fire',
@@ -71,6 +71,22 @@ const medidasLogo = (marca) => ({
 })
 
 const ALTURAS = [460, 340, 400, 310, 380]
+
+// Giro 3D dos cards enquanto o carrossel anda (perspective 700px, rotateY).
+// Girado, o lado do card que vem pra frente cresce na perspectiva — e o
+// viewport não corta na vertical (de propósito, pro giro aparecer inteiro;
+// ver clip-path em ClientePage.css). Sem limite, o giro chegava a 60°: a
+// borda da frente crescia ~28% e a foto mais alta, que já ocupava a faixa
+// toda, subia até 53px por cima do logo e da descrição da marca no topo, e
+// descia sobre a régua. Os dois números andam juntos:
+//   - GIRO_MAX: o maior ângulo do card, em graus;
+//   - FOLGA_DO_GIRO: fração da altura da faixa que a foto pode ocupar parada,
+//     pra caber inteira girada no máximo. Conta no card mais largo (380px):
+//     a borda da frente avança 190·sen(25°) ≈ 80px rumo à câmera e cresce
+//     700 / (700 − 80) ≈ 1,13× — logo a foto parada usa 1 / 1,13 ≈ 0,88.
+// Mexer no ângulo pede refazer a conta da folga.
+const GIRO_MAX = 25
+const FOLGA_DO_GIRO = 0.88
 const alturaParaIdx = (idx) => ALTURAS[idx % ALTURAS.length]
 
 // Quando o CMS não preenche ancora_id, deriva um a partir do título — sem
@@ -300,7 +316,8 @@ function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHe
         display: 'block',
         width: '100%',
         height: 'auto',
-        maxHeight: maxImageHeight ? `${maxImageHeight}px` : '70vh',
+        // A faixa inteira menos a folga do giro 3D — ver GIRO_MAX.
+        maxHeight: maxImageHeight ? `${maxImageHeight * FOLGA_DO_GIRO}px` : `${70 * FOLGA_DO_GIRO}vh`,
         // "fill" esticava/distorcia: quando max-height limita a altura, a
         // largura (travada em 100%) não acompanha, e a caixa fica com uma
         // proporção diferente da imagem real. "contain" nunca corta nem
@@ -988,7 +1005,7 @@ export default function CasesTimeline({
           tiltDeltaRef.current = Math.max(-30, Math.min(30, -move * 4))
         }
       }
-      const targetTilt = Math.max(-60, Math.min(60, tiltDeltaRef.current * 0.55))
+      const targetTilt = Math.max(-GIRO_MAX, Math.min(GIRO_MAX, tiltDeltaRef.current * 0.55))
       tilt += (targetTilt - tilt) * 0.08
       tiltDeltaRef.current *= 0.91
       if (usaCarrossel) {
@@ -1070,10 +1087,11 @@ export default function CasesTimeline({
   // lado. Enquanto as marcas não chegaram (ou a especialidade não tem marca),
   // os dois caem no comportamento de antes: logo tv1, sem descrição.
   const marcaAtiva = marcaDaEspecialidade(espAtiva, marcasPorEspecialidade, agencias)
-  // semViuvas: nem palavra curta no fim da linha, nem palavra sozinha na
-  // última — o balance do CSS equilibra o tamanho das linhas, mas não impede
-  // nem uma coisa nem outra.
-  const textoMarca = marcaAtiva ? semViuvas(textoDaMarca(marcaAtiva).texto) : ''
+  // O texto da marca é rich text no CMS (Markdown) — aqui ele chega já em HTML.
+  // O markdownParaHtml cuida também do semViuvas: nem palavra curta no fim da
+  // linha, nem palavra sozinha na última (o balance do CSS equilibra o tamanho
+  // das linhas, mas não impede nem uma coisa nem outra).
+  const textoMarca = marcaAtiva ? markdownParaHtml(textoDaMarca(marcaAtiva).texto) : ''
 
   const rootClass = [
     'cases-timeline',
@@ -1117,7 +1135,11 @@ export default function CasesTimeline({
 
           {/* A descrição da marca, do outro lado do topo */}
           {textoMarca && (
-            <p key={marcaAtiva?.slug} className="cases-timeline__marca-texto">{textoMarca}</p>
+            <div
+              key={marcaAtiva?.slug}
+              className="cases-timeline__marca-texto"
+              dangerouslySetInnerHTML={{ __html: textoMarca }}
+            />
           )}
 
           <MobileMenu logo={logo?.logo} logoFiltro="brightness(0)" />

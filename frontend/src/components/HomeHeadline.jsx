@@ -2,24 +2,36 @@ import { useEffect, useRef, useState } from 'react'
 import './HomeHeadline.css'
 
 /**
- * Headline da home — "MARKETING PARA A ERA DA experiência."
+ * Headline da home — uma SEQUÊNCIA de animações Lottie em loop.
  *
- * O desenho final dela é uma animação Lottie que ainda não existe, então o
- * texto não é um rascunho: ele é ao mesmo tempo o estado de hoje e o fallback
- * definitivo. Três caminhos:
+ * `src` aceita um arquivo ou uma lista deles. Com mais de um, a headline toca
+ * um de cada vez, do começo ao fim, e volta pro primeiro — cada .json já traz
+ * a própria saída animada (os arquivos do After Effects marcam esse ponto com
+ * o marker "saida"), então a troca acontece com a tela já vazia e não precisa
+ * de crossfade nenhum aqui.
  *
- *  - sem `src` (o .json ainda não foi subido no Strapi) → só o texto;
+ * O texto não é um rascunho: ele é ao mesmo tempo o estado de hoje e o
+ * fallback definitivo. Três caminhos:
+ *
+ *  - sem `src` → só o texto;
  *  - com `src` → o lottie-web entra por import dinâmico, pra lib (~75 KB gzip)
  *    virar um chunk à parte e não pesar no bundle de quem nunca abre a home.
  *    A animação só aparece depois de montada (evento DOMLoaded), então nunca
  *    há um buraco vazio no lugar da headline enquanto o .json baixa;
- *  - `prefers-reduced-motion` ou tela de celular → fica no texto e nem chega a
- *    baixar a lib. É o fallback mais honesto aqui: o texto é exatamente o que
- *    a animação escreve, então ninguém perde conteúdo. No mobile a decisão é
- *    de layout: ali a headline divide a tela com a câmera e o menu, e a
- *    animação (desenhada pra caixa larga do desktop) não tem onde respirar —
- *    a primeira dobra volta a ser a de antes dela. O resto da home mobile
- *    segue igual, com marcas e rodapé rolando abaixo.
+ *  - falha de rede, .json inválido ou medida impossível → volta pro texto.
+ *
+ * NÃO respeita `prefers-reduced-motion`, e isso é decisão de cliente, não
+ * descuido: a headline é a assinatura da marca e eles querem ela tocando em
+ * qualquer aparelho. O ajuste do sistema existe pra quem passa mal com
+ * movimento na tela, e ignorá-lo tem custo real — o que pesa a favor aqui é
+ * que esta animação é tipográfica (letras entrando e saindo, sem paralaxe,
+ * zoom ou giro, que é o que costuma disparar o enjoo). Se um dia entrar
+ * movimento mais agressivo nesta caixa, a decisão merece ser revista.
+ *
+ * No mobile a headline anima igual: ali ela divide a primeira dobra com a
+ * câmera e o menu (ver .home__hero no breakpoint do App.css), numa caixa bem
+ * mais estreita — por isso a proporção da fila é medida em runtime e não
+ * chumbada, e a caixa acompanha a largura que sobrar.
  *
  * O texto fica SEMPRE no fluxo (só invisível quando a animação sobe) — é ele
  * que define a altura do bloco. Assim a animação, que é posicionada por cima,
@@ -33,8 +45,8 @@ const AMOSTRAS = 8
 /**
  * Reenquadra o SVG na área que a animação realmente ocupa.
  *
- * O artboard que vem do After Effects quase nunca é justo: o primeiro arquivo
- * que recebemos é um canvas de 1920x3960 com a arte inteira num retângulo de
+ * O artboard que vem do After Effects quase nunca é justo: os arquivos que
+ * recebemos são um canvas de 1920x3960 com a arte inteira num retângulo de
  * ~1030x280 no canto superior esquerdo. Com o viewBox cheio, o `meet` encolhe
  * tudo pela altura e a animação literalmente some dentro da caixa da headline.
  *
@@ -60,7 +72,12 @@ function reenquadrar(anim, svg) {
     y1 = Math.max(y1, b.y + b.height)
   }
   anim.goToAndStop(frameAtual, true)
-  if (!Number.isFinite(x0)) return w / h
+  // Medida impossível: devolve null em vez da razão do artboard. O artboard é
+  // 1920x3960 (razão 0,48), então usá-lo como medida da caixa deixaria a
+  // headline altíssima com a arte desenhada minúscula num canto — na tela
+  // isso não parece um erro, parece que a animação não está tocando. Quem
+  // chama trata o null (ver aoMontar).
+  if (!Number.isFinite(x0)) return null
 
   // Sem folga: o viewBox é exatamente a caixa do desenho, então a primeira
   // letra da animação nasce na borda do bloco — que é a régua lateral da
@@ -74,27 +91,8 @@ function reenquadrar(anim, svg) {
   return largura / altura
 }
 
-const SEM_MOVIMENTO = '(prefers-reduced-motion: reduce)'
-const CELULAR       = '(max-width: 768px)'
-
-const naoAnimar = () =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
-  (window.matchMedia(SEM_MOVIMENTO).matches || window.matchMedia(CELULAR).matches)
-
-// Observa as duas condições em vez de ler uma vez só: a largura muda no meio
-// da sessão (girar o aparelho, redimensionar a janela) e a headline tem que
-// acompanhar, senão fica animação presa num layout que não é dela.
-function useSemAnimacao() {
-  const [sem, setSem] = useState(naoAnimar)
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return
-    const consultas = [window.matchMedia(SEM_MOVIMENTO), window.matchMedia(CELULAR)]
-    const aoMudar = () => setSem(naoAnimar())
-    consultas.forEach(c => c.addEventListener('change', aoMudar))
-    return () => consultas.forEach(c => c.removeEventListener('change', aoMudar))
-  }, [])
-  return sem
-}
+const comoLista = (src) =>
+  (Array.isArray(src) ? src : [src]).filter(Boolean)
 
 export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
   const boxRef = useRef(null)
@@ -103,44 +101,121 @@ export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
   // dar a altura do bloco quando a animação sobe, no lugar do texto
   const [proporcao, setProporcao] = useState(null)
 
-  const semAnimacao = useSemAnimacao()
+  // A lista é comparada pelo conteúdo, não pela identidade: o `src` pode vir de
+  // um array novo a cada render do Menu (ele monta a lista a partir do Strapi) e
+  // isso remontaria a animação inteira sem necessidade.
+  const fontes = comoLista(src)
+  const chaveFontes = fontes.join('|')
 
   useEffect(() => {
-    if (!src || semAnimacao) return
+    const arquivos = chaveFontes ? chaveFontes.split('|') : []
+    const caixa = boxRef.current
+    if (!arquivos.length || !caixa) return
 
-    let anim = null
+    const anims = []
     let cancelado = false
     const aborto = new AbortController()
 
-    // Buscamos o .json aqui em vez de passar `path` pro lottie: o carregador
+    // Buscamos os .json aqui em vez de passar `path` pro lottie: o carregador
     // interno dele não cancela o XHR no destroy, e quem sai da home antes do
     // arquivo chegar levava um erro não tratado no console (ele tenta ler
     // responseText de uma requisição que já morreu). Com fetch + AbortController
     // a saída é limpa, e uma falha de rede ou um .json inválido só caem no
     // catch — a headline continua em texto, que é o fallback correto.
     const carregar = async () => {
-      const [{ default: lottie }, dados] = await Promise.all([
+      const [{ default: lottie }, ...dados] = await Promise.all([
         import('lottie-web'),
-        fetch(src, { signal: aborto.signal }).then(r => {
-          if (!r.ok) throw new Error(`${src} → HTTP ${r.status}`)
+        ...arquivos.map(arquivo => fetch(arquivo, { signal: aborto.signal }).then(r => {
+          if (!r.ok) throw new Error(`${arquivo} → HTTP ${r.status}`)
           return r.json()
-        }),
+        })),
       ])
-      if (cancelado || !boxRef.current) return
+      if (cancelado) return
 
-      anim = lottie.loadAnimation({
-        container: boxRef.current,
-        renderer: 'svg',
-        loop: true,
-        autoplay: true,
-        animationData: dados,
-        rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
+      // Um quadro por animação, empilhados: todos ficam montados no DOM (é o
+      // que permite medir cada um) e só o da vez fica visível e tocando.
+      const quadros = arquivos.map(() => {
+        const div = document.createElement('div')
+        div.className = 'home-headline__quadro'
+        caixa.appendChild(div)
+        return div
       })
-      anim.addEventListener('DOMLoaded', () => {
+
+      const ativar = (i) => {
+        quadros.forEach((q, j) => q.classList.toggle('home-headline__quadro--ativo', i === j))
+        anims.forEach((a, j) => { if (i !== j) a.pause() })
+        anims[i].goToAndPlay(0, true)
+      }
+
+      const proporcoes = []
+      let montadas = 0
+      const aoMontar = (i) => {
         if (cancelado) return
-        setProporcao(reenquadrar(anim, boxRef.current?.querySelector('svg')))
-        anim.goToAndPlay(0, true)
+        proporcoes[i] = reenquadrar(anims[i], quadros[i].querySelector('svg'))
+        // Só mede a caixa e começa a tocar quando TODAS estão montadas: a
+        // altura do bloco depende da mais alta da fila, e descobrir isso no
+        // meio do loop seria um salto de layout na cara de quem está lendo.
+        if (++montadas < arquivos.length) return
+        concluir(0)
+      }
+
+      // O getBBox() depende de o SVG já ter passado por layout, e nem todo
+      // navegador garante isso no mesmo instante em que o lottie avisa
+      // DOMLoaded. Quando a medida vem vazia, tenta de novo nos quadros
+      // seguintes antes de desistir — é barato e resolve uma corrida que só
+      // aparece em alguns aparelhos.
+      const concluir = (tentativa) => {
+        if (cancelado) return
+
+        if (proporcoes.some(p => p == null) && tentativa < 3) {
+          requestAnimationFrame(() => {
+            if (cancelado) return
+            proporcoes.forEach((p, i) => {
+              if (p == null) proporcoes[i] = reenquadrar(anims[i], quadros[i].querySelector('svg'))
+            })
+            concluir(tentativa + 1)
+          })
+          return
+        }
+
+        const validas = proporcoes.filter(Number.isFinite)
+        // Sem a medida de TODAS não dá pra enquadrar a fila. Mostrar assim
+        // mesmo deixaria uma caixa alta e vazia no lugar da headline; o texto
+        // diz exatamente o que a animação escreve, então ele é o fallback
+        // honesto. As animações ficam pausadas pra não gastar quadro à toa.
+        if (validas.length < arquivos.length) {
+          anims.forEach(a => a?.pause())
+          setAnimPronta(false)
+          return
+        }
+
+        // A caixa fica com a proporção da animação MAIS ALTA (a menor razão
+        // largura/altura): assim nenhuma delas é cortada e, principalmente, o
+        // bloco não muda de altura no meio do loop — o que empurraria o menu
+        // ao lado a cada troca. As mais baixas sobram espaço em cima e embaixo
+        // (centralizadas pelo `YMid`), mas todas começam na mesma borda
+        // esquerda, que é a régua lateral da página.
+        setProporcao(Math.min(...validas))
+        ativar(0)
         setAnimPronta(true)
+      }
+
+      dados.forEach((animationData, i) => {
+        const anim = lottie.loadAnimation({
+          container: quadros[i],
+          renderer: 'svg',
+          loop: false,          // o encadeamento é nosso: ver o 'complete' abaixo
+          autoplay: false,
+          animationData,
+          rendererSettings: { preserveAspectRatio: 'xMinYMid meet' },
+        })
+        anims[i] = anim
+        anim.addEventListener('DOMLoaded', () => aoMontar(i))
+        // Com um arquivo só isto é exatamente um loop; com vários, é a
+        // passagem pro próximo da fila.
+        anim.addEventListener('complete', () => {
+          if (!cancelado) ativar((i + 1) % anims.length)
+        })
       })
     }
 
@@ -149,24 +224,29 @@ export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
     return () => {
       cancelado = true
       aborto.abort()
-      anim?.destroy()
+      anims.forEach(a => a?.destroy())
+      caixa.textContent = ''
+      setAnimPronta(false)
+      setProporcao(null)
     }
-  }, [src, semAnimacao])
+  }, [chaveFontes])
 
-  const label = [titulo, destaque].filter(Boolean).join(' ')
-  if (!label && !src) return null
+  // O `|` é marcação de quebra de linha, não conteúdo: sem isto o leitor de
+  // tela anunciaria o caractere no meio da frase.
+  const label = [titulo.replaceAll('|', ' '), destaque]
+    .map(t => t.trim()).filter(Boolean).join(' ')
+  if (!label && !fontes.length) return null
 
-  // Quem já tinha a animação montada e estreitou a janela volta pro texto na
-  // hora: o efeito acima destrói a animação, e aqui o estado dela deixa de
-  // valer — sem precisar de um segundo setState só pra desfazer.
-  const animVisivel = animPronta && !semAnimacao
+  const animVisivel = animPronta
 
   return (
     <div className={`home-headline${animVisivel ? ' home-headline--animada' : ''}`}>
       <div
         ref={boxRef}
         className="home-headline__lottie"
-        style={animVisivel && proporcao ? { aspectRatio: proporcao } : undefined}
+        style={animVisivel && proporcao
+          ? { aspectRatio: proporcao, '--home-headline-razao': `${100 / proporcao}%` }
+          : undefined}
         role="img"
         aria-label={animVisivel ? (label || undefined) : undefined}
         aria-hidden={animVisivel ? undefined : true}

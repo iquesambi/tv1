@@ -37,15 +37,23 @@ function semViuvas(html) {
 marked.setOptions({ breaks: true })
 
 // O editor de rich text do Strapi, ao marcar negrito/itálico de uma seleção
-// que inclui um espaço na borda, gera markdown tipo "texto **" (espaço
-// colado no marcador de fechamento) — o Markdown exige o marcador colado
-// na palavra, sem espaço, senão não reconhece e mostra os asteriscos
-// literalmente. Corrige movendo o espaço pra fora do marcador antes de
-// converter.
+// que inclui o espaço da borda, gera markdown tipo "** texto **" — e o
+// Markdown exige o marcador colado na palavra, senão mostra os asteriscos
+// literalmente. As duas regras abaixo colam o marcador na palavra.
+//
+// Elas são específicas de propósito. A versão óbvia ("todo espaço depois de um
+// marcador vai pra antes dele, e vice-versa") estraga markdown bem escrito: em
+// "com **negrito**", o espaço antes do ** de abertura seria movido pra depois
+// e o negrito virava asterisco na tela. Por isso cada regra exige saber de que
+// lado o marcador está: abertura é a que vem depois de espaço (ou do começo) e
+// tem texto à frente; fechamento é a que vem antes de espaço, fim de linha ou
+// pontuação. (Mesma regra de utils/texto.js — se mudar uma, mude a outra.)
 function corrigirEspacoEmphasis(texto) {
   return texto
-    .replace(/(\*{1,2}|_{1,2})(\s+)/g, '$2$1') // "** texto" -> " **texto"
-    .replace(/(\s+)(\*{1,2}|_{1,2})/g, '$2$1') // "texto **" -> "texto** "
+    // "… ** texto" → "… **texto"
+    .replace(/(^|\s)(\*{1,2}|_{1,2})\s+(?=\S)/g, '$1$2')
+    // "texto ** …" → "texto** …"
+    .replace(/\s+(\*{1,2}|_{1,2})(?=\s|$|[.,;:!?)])/g, '$1')
 }
 
 function textoParaHtml(texto) {

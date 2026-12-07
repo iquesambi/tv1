@@ -7,35 +7,73 @@
    Gilroy, mas na home este bloco fica fora do .home — sem isso ele cairia na
    serifada do navegador. */
 .marcas {
-  /* A régua lateral vem da página que hospeda o bloco: na home é a mesma do
-     logo tv1, da headline e do menu (--home-gutter, em App.css), então os
-     logos nascem na vertical da headline e a coluna de texto termina na
-     vertical em que o menu termina. O Quem Somos tem régua própria e a
-     declara em --marcas-gutter. */
-  padding: 140px var(--marcas-gutter, var(--home-gutter, 64px));
+  /* A régua lateral deste bloco é o DOBRO da régua da página (na home a do
+     logo tv1, da headline e do menu — --home-gutter, em App.css; o Quem Somos
+     declara a sua em --marcas-gutter). Ele é o bloco mais denso da página e,
+     recuado, para de competir com a primeira dobra: é o "mais delicado" que a
+     cliente pediu. Os logos deixam de nascer na vertical da headline, que é o
+     preço combinado dessa borda maior. */
+  --marcas-borda: calc(var(--marcas-gutter, var(--home-gutter, 64px)) * 2.5);
+  /* Coluna dos logos: larga o bastante pro maior deles (240px com o
+     ALTURA_BASE do JSX) e não mais que isso — era o excedente dela, e não o
+     vão, que abria os ~530px entre o logo e a frase. */
+  --marcas-col-logo: clamp(150px, 18vw, 250px);
+  --marcas-col-texto: clamp(320px, 42vw, 600px);
+  --marcas-vao: clamp(32px, 4vw, 80px);
+  /* A largura do módulo inteiro. O topo não usa as mesmas colunas dos itens
+     (ver abaixo), mas tem que terminar na mesma vertical que eles — então os
+     dois se penduram neste número. */
+  --marcas-largura: calc(var(--marcas-col-logo) + var(--marcas-vao) + var(--marcas-col-texto));
+
+  padding: clamp(120px, 12vw, 180px) var(--marcas-borda);
   font-family: 'Gilroy', sans-serif;
   color: #000001;
 }
 
-/* A grade das duas colunas. O texto NÃO ganha max-width: a coluna tem que
-   terminar na régua da direita, onde o menu da primeira dobra termina. Então
-   quem controla o comprimento da linha é o VÃO entre as colunas, que cresce
-   com a tela — sem isso, no 1920 a linha passava de 100 caracteres. A coluna
-   da direita é mais estreita que a da esquerda, como na arte: a da esquerda
-   só carrega o logo e aguenta a sobra. */
-.marcas__topo,
+/* A grade das duas colunas: o logo na medida dele e o texto logo ao lado.
+   Antes a coluna da esquerda era 1fr e sobrava — um logo de 272px num vão de
+   695px — e era essa sobra, somada ao gap, que punha 532px de ar entre a marca
+   e a frase dela. Agora a coluna tem o tamanho do maior logo e o afastamento é
+   só o --marcas-vao.
+
+   A coluna de texto é limitada pra linha não passar de ~70 caracteres nas
+   telas largas; o que sobra à direita é margem, não vão. */
 .marcas__item {
   display: grid;
-  grid-template-columns: 1fr 0.72fr;
-  gap: clamp(48px, 7vw, 160px);
+  grid-template-columns: var(--marcas-col-logo) minmax(0, var(--marcas-col-texto));
+  column-gap: var(--marcas-vao);
+  /* Com o logo na medida dele e a linha limitada, as duas colunas somam menos
+     que a largura do bloco — e em tela larga essa sobra toda ficaria de um
+     lado só. Centralizada, ela vira margem dos dois lados e o módulo fica
+     simétrico. A borda de --marcas-borda é o mínimo; daí pra cima o bloco só
+     se afasta mais das laterais. */
+  justify-content: center;
 }
 
+/* O topo é o título à esquerda e, quando a página manda uma, a chamada à
+   direita. E nas MESMAS colunas dos itens: o título ocupa a coluna dos logos e
+   a chamada nasce na vertical em que nascem as frases das marcas. Essa
+   vertical única é o que segura o bloco; dividir o topo ao meio, como estava,
+   punha a chamada num terceiro alinhamento.
+
+   Hoje nenhuma das duas páginas preenche a chamada, então na prática o topo é
+   só o título — ocupando a coluna dos logos, que é o que o mantém alinhado com
+   eles. A segunda coluna continua declarada de propósito: sem ela, no dia em
+   que a chamada voltar, ela cairia em outra medida.
+
+   O título quebra em duas linhas dentro da coluna, de propósito — é a mancha
+   quadrada que ele faz ao lado do texto. */
 .marcas__topo {
-  margin-bottom: 120px;
+  display: grid;
+  grid-template-columns: var(--marcas-col-logo) minmax(0, var(--marcas-col-texto));
+  column-gap: var(--marcas-vao);
+  row-gap: clamp(18px, 2vw, 32px);
+  justify-content: center;
+  margin-bottom: clamp(88px, 9vw, 130px);
 }
 
 .marcas__titulo {
-  font-size: clamp(40px, 5vw, 72px);
+  font-size: clamp(32px, 3.8vw, 56px);
   font-weight: 900;
   text-transform: uppercase;
   line-height: 0.95;
@@ -43,23 +81,41 @@
   margin: 0;
 }
 
-/* A quebra é a normal, de propósito: cada linha enche até o fim da coluna, que
-   termina na régua da direita. Já tentamos text-wrap: balance aqui — ele acaba
-   com as viúvas, mas encurta TODAS as linhas por igual e o texto descola da
-   régua, que é justamente o alinhamento que o bloco tem que respeitar. A viúva
-   é resolvida no JSX, prendendo as palavras com espaço inquebrável (ver
+/* `balance` nas frases: são parágrafos de duas ou três linhas, e com a quebra
+   normal saía uma linha cheia seguida de um resto curto — 570px e depois
+   185px, na mesma coluna. O `balance` distribui as palavras entre as linhas e
+   as deixa com medidas parecidas.
+   (Este `balance` já tinha sido tentado e revertido quando a coluna ia até a
+   régua da direita, porque encurtava o texto e o descolava dela. Agora a
+   coluna tem medida própria, não encosta em régua nenhuma, e o efeito colateral
+   de então virou justamente o que se quer.)
+   O navegador balanceia até ~6 linhas; acima disso volta à quebra normal, e aí
+   o JSX ainda prende as últimas palavras com espaço inquebrável (ver
    semViuvas, em utils/texto.js). */
 .marcas__intro,
 .marcas__item-texto {
-  font-size: clamp(16px, 1.05vw, 21px);
+  font-size: clamp(14px, 0.95vw, 18px);
   line-height: 1.7;
+  text-wrap: balance;
   margin: 0;
+}
+
+/* A descrição da marca vem do rich text do CMS, então o que está dentro dela
+   são os parágrafos que a cliente escreveu. Só zeramos a margem deles: quem dá
+   o espaçamento do bloco é a grade do item, e o text-wrap acima já desce por
+   herança. Entre dois parágrafos fica a linha de respiro abaixo. */
+.marcas__item-texto p {
+  margin: 0;
+}
+
+.marcas__item-texto p + p {
+  margin-top: 0.9em;
 }
 
 .marcas__lista {
   display: flex;
   flex-direction: column;
-  gap: 96px;
+  gap: clamp(72px, 7.5vw, 112px);
 }
 
 .marcas__item {
@@ -76,38 +132,116 @@
   display: block;
 }
 
-/* sem max-width: a coluna de texto vai até a régua da direita, encostando na
-   mesma vertical em que o menu da primeira dobra termina */
+/* a largura de leitura é da coluna, declarada na grade acima */
 .marcas__info {
   min-width: 0;
 }
 
 .marcas__item-titulo {
-  font-size: clamp(20px, 1.78vw, 34px);
+  font-size: clamp(18px, 1.45vw, 28px);
   font-weight: 800;
   text-wrap: balance;
   line-height: 1.15;
   letter-spacing: -0.01em;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
+}
+
+/* ── MARCA CLICÁVEL (home) ──
+   O link envolve o logo, e o ::after estica a área de clique pela linha toda:
+   logo, vão e texto. O item ocupa a largura do bloco, com as colunas
+   centralizadas; o recuo lateral tira da área de clique essa sobra em branco
+   dos dois lados. Links dentro do texto ficam acima dela e seguem valendo. */
+.marcas__item {
+  position: relative;
+}
+
+.marcas__link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.marcas__link::after {
+  content: '';
+  position: absolute;
+  inset: 0 max(0px, calc((100% - var(--marcas-largura)) / 2));
+}
+
+.marcas__link:focus-visible {
+  outline: none;
+}
+
+.marcas__link:focus-visible::after {
+  outline: 2px solid currentColor;
+  outline-offset: 12px;
+}
+
+/* Com opacidade menor que 1 (o hover abaixo) o texto passa a ser pintado por
+   cima do ::after e roubaria o mouse do link — o hover piscaria e o clique se
+   perderia. Por isso ele não recebe mouse; só os links de dentro dele. */
+.marcas__item:has(.marcas__link) .marcas__info {
+  pointer-events: none;
+}
+
+.marcas__item-texto a {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .marcas__item:has(.marcas__link) > * {
+    transition: opacity 0.25s ease;
+  }
+
+  .marcas__item:has(.marcas__link:hover) > * {
+    opacity: 0.55;
+  }
+}
+
+/* ── SEM LOGOS (chave do Quem Somos) ──
+   O título da marca vai pra coluna do logo e o texto fica na dele: o mesmo
+   par de colunas do cabeçalho do bloco (título grande | chamada), então a
+   lista continua alinhada com ele. O "display: contents" solta título e
+   texto do .marcas__info pra cada um cair numa coluna da grade do item. Sem
+   os logos, que davam altura a cada linha, o vão entre as marcas encolhe. */
+.marcas--sem-logo .marcas__info {
+  display: contents;
+}
+
+.marcas--sem-logo .marcas__item {
+  align-items: baseline;
+}
+
+.marcas--sem-logo .marcas__item-titulo {
+  margin: 0;
+}
+
+.marcas--sem-logo .marcas__lista {
+  gap: clamp(40px, 4.2vw, 72px);
 }
 
 @media (max-width: 768px) {
+  /* No celular a borda dobrada não cabe: 40px de cada lado em 375px de tela
+     comem um sexto da largura e o texto fica num corredor. Aqui o bloco volta
+     pra régua da própria página, igual ao resto do conteúdo. */
   .marcas {
-    padding: 60px var(--marcas-gutter, var(--home-gutter, 20px));
+    --marcas-borda: var(--marcas-gutter, var(--home-gutter, 20px));
+    padding: 72px var(--marcas-borda);
   }
 
   .marcas__topo {
     grid-template-columns: 1fr;
     gap: 24px;
-    margin-bottom: 56px;
+    margin-bottom: 64px;
   }
 
   .marcas__titulo {
-    font-size: 36px;
+    font-size: 32px;
   }
 
   .marcas__lista {
-    gap: 56px;
+    gap: 64px;
   }
 
   .marcas__item {
@@ -123,5 +257,14 @@
 
   .marcas__item-titulo {
     font-size: 20px;
+  }
+
+  /* Empilhado, título e texto voltam a ficar colados como antes. */
+  .marcas--sem-logo .marcas__item {
+    gap: 8px;
+  }
+
+  .marcas--sem-logo .marcas__lista {
+    gap: 40px;
   }
 }

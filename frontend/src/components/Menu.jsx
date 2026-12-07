@@ -16,17 +16,24 @@ import './Menu.css'
 // produção. Assim que o CMS tiver conteúdo, ele manda — ver uso lá embaixo.
 //
 // Importante: o texto aqui tem que dizer EXATAMENTE o que a animação escreve,
-// porque ele é o fallback dela (sem o .json, enquanto ele carrega e para quem
-// pediu prefers-reduced-motion).
+// porque ele é o fallback dela — enquanto o .json carrega, e se ele falhar.
 // `|` quebra a linha (mesma convenção dos labels do menu)
-const HOME_TITULO   = 'Content driven,'
-const HOME_DESTAQUE = 'Tech Inspired'
+const HOME_TITULO   = 'Marketing|para a era da'
+const HOME_DESTAQUE = 'experiência.'
 
-// A animação da headline mora no Strapi (Navegação → home_animacao), mas vem
-// versionada aqui como padrão: assim a home já sobe animada sem depender de
-// alguém subir o arquivo no CMS. Se o campo do Strapi estiver preenchido, ele
-// ganha — é o caminho pra trocar a animação sem deploy.
-const HOME_ANIMACAO_PADRAO = '/home-headline.json'
+// As animações da headline moram no Strapi (Navegação → home_animacao, que
+// aceita vários arquivos), mas vêm versionadas aqui como padrão: assim a home
+// já sobe animada sem depender de alguém subir os arquivos no CMS. Se o campo
+// do Strapi estiver preenchido, ele ganha — é o caminho pra trocar a animação
+// sem deploy.
+//
+// A ordem é a da fila: a headline toca uma de cada vez, inteira, e volta pro
+// começo (ver components/HomeHeadline.jsx). A primeira é a que o texto de
+// fallback acima descreve, então trocar a ordem aqui pede trocar o texto lá.
+const HOME_ANIMACAO_PADRAO = [
+  '/home-headline-mkt.json',      // "Marketing para a era da experiência."
+  '/home-headline-content.json',  // "Content driven, / Tech Inspired"
+]
 
 // Câmera: fica PARADA na posição de repouso e só anima no hover — vai até END
 // e segura enquanto o mouse estiver sobre ela, voltando ao repouso na saída.
@@ -186,6 +193,14 @@ function CameraVideo() {
 const STRAPI = 'https://tv1-53ev.onrender.com'
 const api = (path) => axios.get(`${STRAPI}/api/${path}`).then(r => r.data.data).catch(() => null)
 const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.url : `${STRAPI}${obj.url}`
+
+// O campo da animação da headline é múltiplo, mas o Strapi devolve um objeto só
+// quando tem um arquivo — e era assim que o campo nascia. Normaliza as duas
+// formas numa lista (null quando está vazio, pra cair no padrão versionado).
+const animacoesHome = (campo) => {
+  const urls = (Array.isArray(campo) ? campo : [campo]).map(mediaUrl).filter(Boolean)
+  return urls.length ? urls : null
+}
 const externalUrl = (url) => {
   if (!url) return '#'
   if (url.startsWith('/')) return url
@@ -241,11 +256,16 @@ const WIN_PAD  = 48
 function navFontSizeFor(vw, vh, N, home = false) {
   if (home) {
     if (vw <= 768) return Math.min(Math.max(28, 0.088 * vw), 44)
-    // O teto era 76px e travava o menu a partir de ~1600px de largura: a
-    // headline continuava crescendo com a tela e o menu não, quebrando a
-    // proporção entre os dois que a arte pede (o menu é ~4,7% da largura).
+    // O menu é o segundo elemento da dobra, não o primeiro: quem tem que pesar
+    // ali é a headline. Com 4,7% da largura as quatro linhas formavam um bloco
+    // do tamanho dela (em 1440: 68px de corpo, 438x230 de mancha) e a leitura
+    // começava pela direita. Com 3,8% o bloco cai pra ~55px e fica claramente
+    // abaixo da headline, que é a ordem que a arte pede.
+    //
+    // O teto continua alto de propósito: ele só existe pra telas muito largas,
+    // onde a headline também para de crescer.
     return Math.min(
-      Math.min(Math.max(34, 0.047 * vw), 100),
+      Math.min(Math.max(30, 0.038 * vw), 80),
       (0.46 * vh) / Math.max(N, 1) / 0.85
     )
   }
@@ -818,11 +838,13 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // Centro y natural do item i (.home__nav está com top 47% no desktop,
   // mas 55% no breakpoint mobile — precisa bater com o CSS exatamente,
   // senão os itens "abaixo" calculam a posição errada e saem da tela).
-  // No mobile a home não tem headline (ver .home .home__hero no breakpoint):
-  // a dobra é câmera e menu, e o menu fica onde sempre esteve, nos 55%. No
-  // desktop a home usa 55% também (e não os 47% do rodapé): com o bloco em 47%
-  // sobrava um vazio grande embaixo da dobra e tudo ficava empurrado pro topo.
-  const navTopAnchor = vw <= 768 ? 0.55 : (isHome ? 0.55 : 0.47)
+  // Na home mobile o menu fica em 66%: ele fecha a dobra, abaixo da headline,
+  // e a câmera saiu dali pro hambúrguer (ver .home .home__nav no mobile).
+  // desktop a home usa 55% (e não os 47% do rodapé): com o bloco em 47% sobrava
+  // um vazio grande embaixo da dobra e tudo ficava empurrado pro topo.
+  const navTopAnchor = vw <= 768
+    ? (isHome ? 0.66 : 0.55)
+    : (isHome ? 0.55 : 0.47)
   const naturalCenter = (i) => vh * navTopAnchor + (i - (N - 1) / 2) * itemH
 
   // Quando um menu é aberto, os outros itens saem de cena: o de cima mais
@@ -969,6 +991,28 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
                   Outros assuntos
                 </button>
               </nav>
+              {/* A câmera dos 40 anos mora aqui no mobile, e não na primeira
+                  dobra: lá ela dividia a tela com a headline e o menu e os
+                  três ficavam espremidos. O estilo já existia (ver
+                  .home__menu-mobile__camera no App.css), de uma versão em que
+                  ela ficava no menu — agora volta pro lugar. */}
+              {quarentaAnos?.ativo && (
+                <button
+                  className="home__menu-mobile__camera"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    // O retângulo é lido ANTES de fechar o painel: é dele que
+                    // a transição parte, e com o menu já fechado a medida
+                    // viria de um elemento fora da tela.
+                    const origem = e.currentTarget.getBoundingClientRect()
+                    setMenuMobile(false)
+                    startCamera(origem)
+                  }}
+                  aria-label="40 Anos TV1"
+                >
+                  <CameraVideo />
+                </button>
+              )}
               <div className="home__menu-mobile__redes">
                 {redes?.redes?.map((rede, i) => (
                   <a key={i} href={externalUrl(rede.url)} target="_blank" rel="noreferrer">
@@ -1031,8 +1075,11 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
             </button>
           </header>
 
-          {/* câmera mobile — centralizada abaixo do header */}
-          <div className={`home__camera-wrap${(menuMobile || aberto !== null || cameraAtiva) ? ' home__camera-wrap--oculta' : ''}`}>
+          {/* Câmera da primeira dobra. No mobile ela não aparece aqui — vive
+              dentro do hambúrguer (ver acima); o modificador --mobile existe
+              pra esconder ESTE wrap sem tocar no do desktop, que usa a mesma
+              classe base. */}
+          <div className={`home__camera-wrap home__camera-wrap--mobile${(menuMobile || aberto !== null || cameraAtiva) ? ' home__camera-wrap--oculta' : ''}`}>
             <button
               className="home__camera home__camera--mobile"
               onClick={(e) => { e.stopPropagation(); if (quarentaAnos?.ativo) startCamera(e.currentTarget.getBoundingClientRect()) }}
@@ -1055,7 +1102,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
             onClick={e => e.stopPropagation()}
           >
             <HomeHeadline
-              src={mediaUrl(nav?.home_animacao) ?? HOME_ANIMACAO_PADRAO}
+              src={animacoesHome(nav?.home_animacao) ?? HOME_ANIMACAO_PADRAO}
               titulo={nav?.home_titulo ?? HOME_TITULO}
               destaque={nav?.home_titulo_destaque ?? HOME_DESTAQUE}
             />
