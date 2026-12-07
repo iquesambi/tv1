@@ -1,16 +1,21 @@
-# React + Vite
+# Site TV1 (Next.js)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+```
+npm install
+npm run dev
+```
 
-Currently, two official plugins are available:
+- `src/app/`: rotas. Cada página busca o conteúdo no servidor e entrega pra uma tela.
+- `src/telas/` e `src/components/`: as telas, com as animações e interações.
+- `src/lib/conteudo.js`: todas as buscas no Strapi. As páginas são estáticas e se renovam a cada 60 s, ou na hora pelo `/api/revalidate`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Os formulários enviam direto do navegador pro Strapi: o domínio do site precisa estar no CORS dele (`backend/config/middlewares.ts`).
 
-## React Compiler
+## Variáveis (todas opcionais)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Nome | Pra quê |
+| --- | --- |
+| `NEXT_PUBLIC_STRAPI_URL` | Endereço do Strapi. Padrão: o do Render |
+| `SITE_URL` | Domínio usado no sitemap e no compartilhamento. Padrão: `https://tv1.com.br` |
+| `REVALIDATE_SECRET` | Senha do `/api/revalidate` |
+| `NOINDEX` | `1` deixa o site fora do Google enquanto é teste |

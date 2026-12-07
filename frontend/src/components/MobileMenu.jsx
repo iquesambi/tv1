@@ -1,40 +1,16 @@
-import { useEffect, useState } from 'react'
+'use client'
+import { useState } from 'react'
 import { useGoTo } from '../transition.jsx'
-import { fetchMenuData } from './Menu.jsx'
+import { useMenuData } from '../menuData.jsx'
+import { externalUrl, mediaUrl } from '../utils/strapi.js'
 import { getContatoLinks } from '../utils/contato.js'
 import './MobileMenu.css'
 
-const STRAPI = 'https://tv1-53ev.onrender.com'
-const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.url : `${STRAPI}${obj.url}`
-const externalUrl = (url) => {
-  if (!url) return '#'
-  if (url.startsWith('/')) return url
-  return /^https?:\/\//i.test(url) ? url : `https://${url}`
-}
-const slugify = (str) => str.toLowerCase()
-  .normalize('NFD').replace(/[̀-ͯ]/g, '')
-  .replace(/[^a-z0-9]+/g, '-')
-  .replace(/^-|-$/g, '')
 
 export default function MobileMenu({ logo, logoFiltro = 'brightness(0)' }) {
   const [aberto, setAberto] = useState(false)
-  const [agencias, setAgencias] = useState(null)
-  const [redes, setRedes]   = useState(null)
-  const [nav, setNav]       = useState(null)
+  const { agencias, redes, nav } = useMenuData()
   const goTo = useGoTo()
-
-  useEffect(() => {
-    // Reaproveita o mesmo cache do Menu.jsx (navegação/logo/agências/redes/
-    // 40 anos) em vez de refazer as buscas de agências e redes sociais —
-    // esse componente monta em várias páginas (Clientes, Pessoas, Quem
-    // Somos, cabeçalhos de timeline) e cada uma duplicava esse trabalho.
-    fetchMenuData().then(d => {
-      if (!d) return
-      setAgencias(d.agencias)
-      setRedes(d.redes)
-      setNav(d.nav)
-    })
-  }, [])
 
   return (
     <>

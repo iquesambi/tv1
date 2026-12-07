@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
-import axios from 'axios'
+'use client'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { useGoTo, useStartCamera, useCameraAtiva } from '../transition.jsx'
 import { CAMERA_START_TIME } from '../cameraConfig.js'
-import { prefetchCases, casesAnchorDisponivel } from '../pages/CasesPage.jsx'
+import { prefetchCases, casesAnchorDisponivel } from '../utils/casesCache.js'
+import { externalUrl, mediaUrl } from '../utils/strapi.js'
+import { useMenuData } from '../menuData.jsx'
 import { CAMERA_WEBM, CAMERA_MOV, CAMERA_POSTER } from '../videos.js'
 import HomeHeadline from './HomeHeadline.jsx'
 import { getContatoLinks } from '../utils/contato.js'
-import '../App.css'
-import './Menu.css'
 
 // Textos da headline da home. Ficam no Strapi (Navegação → home_titulo /
 // home_titulo_destaque); estas constantes são só o valor inicial,
@@ -190,9 +190,6 @@ function CameraVideo() {
   )
 }
 
-const STRAPI = 'https://tv1-53ev.onrender.com'
-const api = (path) => axios.get(`${STRAPI}/api/${path}`).then(r => r.data.data).catch(() => null)
-const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.url : `${STRAPI}${obj.url}`
 
 // O campo da animação da headline é múltiplo, mas o Strapi devolve um objeto só
 // quando tem um arquivo — e era assim que o campo nascia. Normaliza as duas
@@ -200,44 +197,6 @@ const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.ur
 const animacoesHome = (campo) => {
   const urls = (Array.isArray(campo) ? campo : [campo]).map(mediaUrl).filter(Boolean)
   return urls.length ? urls : null
-}
-const externalUrl = (url) => {
-  if (!url) return '#'
-  if (url.startsWith('/')) return url
-  return /^https?:\/\//i.test(url) ? url : `https://${url}`
-}
-
-// Dados pré-carregados em build time pelo scripts/prefetch.js
-// Em dev (sem build) ficam null e o fetch normal é usado
-const _pf = window.__TV1_DATA__ ?? {}
-
-// Agência vem do Strapi com campos maiúsculos (Nome/Slug/Logo) — o resto do
-// componente espera minúsculo. Usado tanto pro embed de build quanto pro
-// fetch ao vivo, pra não duplicar a normalização em dois lugares.
-const normalizarAgencias = (arr) =>
-  Array.isArray(arr) ? arr.map(a => ({ ...a, logo: a.Logo ?? a.logo, nome: a.Nome ?? a.nome, slug: a.Slug ?? a.slug })) : []
-if (_pf.agencias) _pf.agencias = normalizarAgencias(_pf.agencias)
-
-// Cache em memória compartilhado entre TODAS as instâncias do Menu (a home
-// e o rodapé de toda outra página usam o mesmo componente) — sem isso, cada
-// montagem refazia as mesmas chamadas de API do zero, mesmo que os dados já
-// tivessem sido buscados segundos antes numa página anterior da mesma
-// sessão. Uma vez buscado, fica válido até a aba recarregar.
-//
-// A busca em si é UMA chamada só (/api/menu-data) — o backend já junta
-// navegação + logo + agências + redes sociais + 40 anos e cacheia isso lá
-// (ver backend/src/menu-data-cache.ts), em vez de 5 chamadas separadas.
-let _menuDataCache   = null
-let _menuDataPromise = null
-export function fetchMenuData() {
-  if (_menuDataCache) return Promise.resolve(_menuDataCache)
-  if (_menuDataPromise) return _menuDataPromise
-  _menuDataPromise = api('menu-data').then(d => {
-    if (!d) throw new Error('menu-data vazio')
-    _menuDataCache = { nav: d.nav, logo: d.logo, agencias: normalizarAgencias(d.agencias), redes: d.redes, quarentaAnos: d.quarentaAnos }
-    return _menuDataCache
-  }).catch(() => { _menuDataPromise = null; return null })
-  return _menuDataPromise
 }
 
 const SUBMENU_VISIBLE = 7
@@ -363,17 +322,12 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   const escuro = !isHome && variant === 'escuro'
   const p = isHome ? 'home' : 'footer-branco'
 
-  // Estado compartilhado
-  const [nav, setNav]               = useState(isHome ? (_pf.nav ?? null) : null)
-  const [logo, setLogo]             = useState(isHome ? (_pf.logo ?? null) : null)
-  const [agencias, setAgencias]     = useState(isHome ? (_pf.agencias ?? null) : null)
-  const [redes, setRedes]           = useState(isHome ? (_pf.redes ?? null) : null)
+  const { nav, logo, agencias, redes, quarentaAnos } = useMenuData()
   const [aberto, setAberto]         = useState(null)
   const [hoveredSub, setHoveredSub] = useState(null)
   const [activeSubIdx, setActiveSubIdx] = useState(0)
 
   // Estado exclusivo da home
-  const [quarentaAnos, setQA]   = useState(isHome ? (_pf.quarentaAnos ?? null) : null)
   const [menuMobile, setMenuMobile] = useState(false)
   // pronto: footer sempre pronto; home espera preloader; footerHome também pronto de imediato
   const [pronto, setPronto] = useState(!isHome || footerHome)
@@ -384,12 +338,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // endereço dinâmica), o que deixava itens posicionados fora da área
   // realmente visível.
   const rootRef = useRef(null)
-  const [viewport, setViewport] = useState(() =>
-    typeof window === 'undefined'
-      ? { w: 1440, h: 900 }
-      : { w: window.innerWidth, h: window.innerHeight }
-  )
-  useEffect(() => {
+  const [viewport, setViewport] = useState({ w: 1440, h: 900 })
+  useLayoutEffect(() => {
     const measure = () => {
       const el = rootRef.current
       if (el) setViewport({ w: el.clientWidth, h: el.clientHeight })
@@ -411,9 +361,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     }
   }, [])
 
-  // useLocation só funciona se houver Router acima — na home há, no footer também (dentro do Router)
-  const location = useLocation()
-  const contatoAberto = isHome ? location.pathname.startsWith('/contato') : false
+  const pathname = usePathname()
+  const contatoAberto = isHome ? pathname.startsWith('/contato') : false
 
   const goTo        = useGoTo()
   const startCamera = useStartCamera()
@@ -434,33 +383,13 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // Sublinks dinâmicos
   const getSublinks = (link) => link.sublinks ?? []
 
-  // Fetch de dados
   useEffect(() => {
     // Aquece o cache de cases pra já saber, no primeiro clique, quais
-    // especialidades têm case (e bloquear o clique nas vazias). É uma
-    // query pesada (populate profundo de blocos) — adiada pra rodar só
-    // quando a thread principal ficar ociosa, pra não competir por
-    // banda/conexões com o carregamento crítico da página.
+    // especialidades têm case (e bloquear o clique nas vazias). Espera a
+    // thread principal ficar ociosa, pra não competir com o carregamento.
     const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 300))
     const cancelIdle = window.cancelIdleCallback ?? clearTimeout
     const idleId = idle(prefetchCases)
-
-    fetchMenuData().then(d => {
-      if (!d) return
-      setNav(d.nav)
-      setLogo(d.logo)
-      setAgencias(d.agencias)
-      setRedes(d.redes)
-      setQA(d.quarentaAnos)
-    })
-
-    if (isHome) {
-      // Pré-carrega imagens salvas da visita anterior
-      try {
-        const saved = JSON.parse(localStorage.getItem('tv1-home-imgs') ?? '[]')
-        saved.forEach(url => { const i = new Image(); i.src = url })
-      } catch {}
-    }
 
     return () => cancelIdle(idleId)
   }, [])
@@ -472,18 +401,9 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     return () => clearTimeout(t)
   }, [])
 
-  // Preloader (home only) — só roda uma vez por montagem. Sem essa trava,
-  // a busca ao vivo (que roda em paralelo pra manter os dados atualizados,
-  // mesmo com o _pf embutido no HTML) troca nav/logo/agencias/redes por
-  // objetos novos assim que chega, e como esse efeito depende deles por
-  // referência, reiniciava a espera das imagens do zero — travando a tela
-  // de loading por mais um round-trip inteiro à toa.
-  const preloadIniciadoRef = useRef(false)
+  // Preloader (home only)
   useEffect(() => {
     if (!isHome) return
-    if (!logo || !agencias || !redes || !nav) return
-    if (preloadIniciadoRef.current) return
-    preloadIniciadoRef.current = true
 
     const urls = [
       mediaUrl(logo?.logo),
@@ -496,8 +416,6 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
       ]),
     ].filter(Boolean)
 
-    try { localStorage.setItem('tv1-home-imgs', JSON.stringify(urls)) } catch {}
-
     if (urls.length === 0) { setPronto(true); return }
 
     const timeout = setTimeout(() => setPronto(true), 5000)
@@ -505,7 +423,9 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     const done = () => { if (++count >= urls.length) { clearTimeout(timeout); setPronto(true) } }
     urls.forEach(url => { const img = new Image(); img.onload = img.onerror = done; img.src = url })
     return () => clearTimeout(timeout)
-  }, [logo, agencias, redes, quarentaAnos, nav])
+    // Uma vez por montagem: os dados já chegam prontos
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // A home já travou o scroll do body aqui — fazia sentido quando ela era uma
   // tela só. Agora ela tem o bloco das marcas e o rodapé abaixo da dobra (ver
@@ -541,8 +461,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // Resetar menu quando sai da home
   useEffect(() => {
     if (!isHome) return
-    if (location.pathname !== '/') { setAberto(null); setHoveredSub(null) }
-  }, [location.pathname])
+    if (pathname !== '/') { setAberto(null); setHoveredSub(null) }
+  }, [pathname])
 
   // Reset roleta sempre que troca de menu
   useEffect(() => { setActiveSubIdx(0) }, [aberto])
@@ -689,9 +609,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     const sublinks = getSublinks(link)
     const isCases = (link.label ?? '').toLowerCase() === 'cases' || link.url === '/cases'
     // Quando abre o submenu de Cases, dispara prefetch da página /cases
-    if (isCases) {
-      import('../pages/CasesPage.jsx').then(m => m.prefetchCases?.())
-    }
+    if (isCases) prefetchCases()
 
     // Pessoas e Clientes: navegam direto, sem submenu
     if (link.label?.toLowerCase() === 'pessoas') { goTo(link.url || '/pessoas'); return }

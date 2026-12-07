@@ -1,16 +1,12 @@
+'use client'
 import { useEffect, useRef, useState } from 'react'
-import axios from 'axios'
 import { useGoTo } from '../transition.jsx'
 import MobileMenu from '../components/MobileMenu.jsx'
-import { fetchMenuData } from './Menu.jsx'
+import { useMenuData } from '../menuData.jsx'
+import { cloudinary, mediaUrl } from '../utils/strapi.js'
 import { textoDaMarca } from '../utils/marcas.js'
 import { markdownParaHtml } from '../utils/texto.js'
-import '../pages/ClientePage.css'
-import './CasesTimeline.css'
 
-const STRAPI = 'https://tv1-53ev.onrender.com'
-const apiGet = (path) => axios.get(`${STRAPI}/api/${path}`).then(r => r.data.data).catch(() => null)
-const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.url : `${STRAPI}${obj.url}`
 
 // Card da timeline mostra no máximo ~380px de largura (clamp no CSS) — pedir
 // a imagem original inteira (várias vezes maior, sem redimensionar) só pra
@@ -18,11 +14,7 @@ const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.ur
 // Cloudinary direto na URL (sem precisar reprocessar nada no CMS): largura
 // máxima cobrindo até uma tela retina (2x), qualidade e formato automáticos.
 const CAPA_LARGURA = 800
-const capaUrl = (obj) => {
-  const url = mediaUrl(obj)
-  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url
-  return url.replace('/upload/', `/upload/w_${CAPA_LARGURA},q_auto,f_auto/`)
-}
+const capaUrl = (obj) => cloudinary(obj, `w_${CAPA_LARGURA}`)
 
 /* ── MARCA DA SEÇÃO ──────────────────────────────────────────────────────────
    No topo da página de cases, o logo tv1 dá lugar ao logo da marca responsável
@@ -89,203 +81,6 @@ const GIRO_MAX = 25
 const FOLGA_DO_GIRO = 0.88
 const alturaParaIdx = (idx) => ALTURAS[idx % ALTURAS.length]
 
-// Quando o CMS não preenche ancora_id, deriva um a partir do título — sem
-// isso o bloco (subcase/vídeo) nunca ganhava uma entrada na timeline,
-// mesmo com capa e tudo mais preenchido. Mesma função existe em
-// CasePage.jsx pra gerar o id real do elemento — precisa bater com esta.
-function slugifyAncora(texto) {
-  if (!texto) return ''
-  return String(texto)
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
-/* ── monta entradas ── */
-// `slug` é a especialidade da página (só usado no modo 'especialidade').
-function montarEntradas(cases, tipoResolvido, slug = null) {
-  const entradas = []
-  // especialidade/sub viraram relações múltiplas — helpers pra normalizar.
-  const subDoCase = (c) => {
-    const subs = Array.isArray(c.sub_especialidade) ? c.sub_especialidade : (c.sub_especialidade ? [c.sub_especialidade] : [])
-    if (tipoResolvido === 'especialidade' && slug) {
-      return subs.find(s => s?.especialidade?.slug === slug) || subs[0] || null
-    }
-    return subs[0] || null
-  }
-
-  if (tipoResolvido === 'quarentaAnos') {
-    for (const c of cases) {
-      const clienteSlug = c.cliente?.slug
-      const caseSlug    = c.slug
-      const imgTimeline = c.imagem_timeline || c.imagem_capa
-      // O label da timeline de 40 anos agora é o TEMA do case (não o ano) —
-      // os cases são agrupados/ordenados por tema (ver ordem no CMS).
-      const temaNome  = c.tema?.nome || ''
-      const ordemTema = c.tema?.ordem ?? 9999
-      if (imgTimeline) {
-        entradas.push({
-          id:          `${c.id}-main`,
-          label:       temaNome,
-          ordemTema,
-          data:        c.Data ? new Date(c.Data) : new Date(0),
-          nome:        c.titulo_timeline || c.titulo || '',
-          capa:        imgTimeline,
-          href:        clienteSlug && caseSlug ? `/${clienteSlug}/${caseSlug}` : `/${caseSlug ?? ''}`,
-          clicavel:    c.clicavel !== 'não clicável',
-          agenciaLogo: c.agencia?.logo ?? null,
-          agenciaNome: c.agencia?.nome ?? null,
-        })
-      }
-      for (const bloco of c.blocos ?? []) {
-        const blocoCapa = bloco.imagem_timeline || bloco.imagem_capa
-        const blocoData = bloco.Data || c.Data
-        if (bloco.__component === 'blocks.subcase' && blocoCapa && bloco.visivel !== false) {
-          const ancoraId = bloco.ancora_id || slugifyAncora(bloco.titulo_timeline || bloco.titulo)
-          if (!ancoraId) continue
-          entradas.push({
-            id:          `${c.id}-${ancoraId}`,
-            label:       temaNome,
-            ordemTema,
-            data:        blocoData ? new Date(blocoData) : new Date(0),
-            nome:        bloco.titulo_timeline || bloco.titulo || '',
-            capa:        blocoCapa,
-            href:        clienteSlug && caseSlug
-              ? `/${clienteSlug}/${caseSlug}#${ancoraId}`
-              : `/${caseSlug ?? ''}#${ancoraId}`,
-            agenciaLogo: c.agencia?.logo ?? null,
-            agenciaNome: c.agencia?.nome ?? null,
-          })
-        }
-        if (bloco.__component === 'blocks.video' && bloco.ir_para_timeline && bloco.visivel !== false) {
-          const videoCapa = bloco.imagem_timeline || bloco.capa
-          if (!videoCapa) continue
-          const ancoraId = bloco.ancora_id || slugifyAncora(bloco.titulo)
-          if (!ancoraId) continue
-          entradas.push({
-            id:          `${c.id}-${ancoraId}`,
-            label:       temaNome,
-            ordemTema,
-            data:        c.Data ? new Date(c.Data) : new Date(0),
-            nome:        bloco.titulo || '',
-            capa:        videoCapa,
-            href:        clienteSlug && caseSlug
-              ? `/${clienteSlug}/${caseSlug}#${ancoraId}`
-              : `/${caseSlug ?? ''}#${ancoraId}`,
-            agenciaLogo: c.agencia?.logo ?? null,
-            agenciaNome: c.agencia?.nome ?? null,
-          })
-        }
-      }
-    }
-    // Agrupa por tema (ordem asc); dentro de cada tema, mais antigo primeiro
-    // (esquerda) até o mais recente (direita).
-    return entradas.sort((a, b) => a.ordemTema - b.ordemTema || a.data - b.data)
-  }
-
-  // marca / especialidade
-  for (const c of cases) {
-    const clienteSlug = c.cliente?.slug
-    const caseSlug    = c.slug
-    const sub         = subDoCase(c)
-    const ordemSub    = sub?.ordem ?? 9999
-    const capaPrincipal = c.imagem_timeline || c.imagem_capa
-    if (capaPrincipal) {
-      entradas.push({
-        id:          `${c.id}-main`,
-        label:       tipoResolvido === 'marca'
-          ? (c.Data ? new Date(c.Data).getFullYear() : null)
-          : (sub?.nome || ''),
-        data:        c.Data ? new Date(c.Data) : new Date(0),
-        nome:        c.titulo_timeline || c.titulo,
-        capa:        capaPrincipal,
-        href:        clienteSlug && caseSlug ? `/${clienteSlug}/${caseSlug}` : `/${caseSlug}`,
-        clicavel:    c.clicavel !== 'não clicável',
-        agenciaLogo: c.agencia?.logo ?? null,
-        agenciaNome: c.agencia?.nome ?? null,
-        ordemSub,
-      })
-    }
-    for (const bloco of c.blocos ?? []) {
-      if (bloco.__component === 'blocks.subtitulo' && bloco.timeline && bloco.timeline_data && bloco.visivel !== false) {
-        const subtituloCapa = bloco.timeline_capa || c.imagem_capa
-        if (!subtituloCapa) continue
-        // A base do slug tem que ser o mesmo campo usado como id real do
-        // elemento em CasePage.jsx (block.texto) — timeline_nome é só o
-        // rótulo de exibição na timeline, não existe na página do case.
-        const ancoraId = bloco.ancora_id || slugifyAncora(bloco.texto)
-        entradas.push({
-          id:          `${c.id}-sub-${bloco.id}`,
-          label:       tipoResolvido === 'marca'
-            ? new Date(bloco.timeline_data).getFullYear()
-            : (sub?.nome || ''),
-          data:        new Date(bloco.timeline_data),
-          nome:        bloco.timeline_nome || bloco.texto,
-          capa:        subtituloCapa,
-          href:        clienteSlug && caseSlug
-            ? `/${clienteSlug}/${caseSlug}#${ancoraId}`
-            : `/${caseSlug}#${ancoraId}`,
-          agenciaLogo: c.agencia?.logo ?? null,
-          agenciaNome: c.agencia?.nome ?? null,
-          ordemSub,
-        })
-      }
-      if (bloco.__component === 'blocks.subcase' && bloco.visivel !== false) {
-        const blocoCapa = bloco.imagem_timeline || bloco.imagem_capa
-        if (!blocoCapa) continue
-        const ancoraId = bloco.ancora_id || slugifyAncora(bloco.titulo_timeline || bloco.titulo)
-        if (!ancoraId) continue
-        const blocoData = bloco.Data ? new Date(bloco.Data) : (c.Data ? new Date(c.Data) : new Date(0))
-        entradas.push({
-          id:          `${c.id}-sub-${bloco.id}`,
-          label:       tipoResolvido === 'marca'
-            ? blocoData.getFullYear()
-            : (sub?.nome || ''),
-          data:        blocoData,
-          nome:        bloco.titulo_timeline || bloco.titulo,
-          capa:        blocoCapa,
-          href:        clienteSlug && caseSlug
-            ? `/${clienteSlug}/${caseSlug}#${ancoraId}`
-            : `/${caseSlug}#${ancoraId}`,
-          agenciaLogo: c.agencia?.logo ?? null,
-          agenciaNome: c.agencia?.nome ?? null,
-          ordemSub,
-        })
-      }
-      if (bloco.__component === 'blocks.video' && bloco.ir_para_timeline && bloco.visivel !== false) {
-        const videoCapa = bloco.imagem_timeline || bloco.capa
-        if (!videoCapa) continue
-        const ancoraId = bloco.ancora_id || slugifyAncora(bloco.titulo)
-        if (!ancoraId) continue
-        entradas.push({
-          id:          `${c.id}-sub-${bloco.id}`,
-          label:       tipoResolvido === 'marca'
-            ? (c.Data ? new Date(c.Data).getFullYear() : null)
-            : (sub?.nome || ''),
-          data:        c.Data ? new Date(c.Data) : new Date(0),
-          nome:        bloco.titulo,
-          capa:        videoCapa,
-          href:        clienteSlug && caseSlug
-            ? `/${clienteSlug}/${caseSlug}#${ancoraId}`
-            : `/${caseSlug}#${ancoraId}`,
-          agenciaLogo: c.agencia?.logo ?? null,
-          agenciaNome: c.agencia?.nome ?? null,
-          ordemSub,
-        })
-      }
-    }
-  }
-  // Para especialidade: agrupa por ordem da sub-especialidade, data desc dentro de cada grupo.
-  // Para marca: ordena só por data desc.
-  if (tipoResolvido === 'especialidade') {
-    entradas.sort((a, b) => a.ordemSub - b.ordemSub || b.data - a.data)
-  } else {
-    entradas.sort((a, b) => b.data - a.data)
-  }
-  return entradas
-}
-
 /* ── grupos de labels ── */
 function gruposDeLabels(entradas) {
   if (!entradas.length) return []
@@ -299,7 +94,7 @@ function gruposDeLabels(entradas) {
 }
 
 /* ── Card ── */
-function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHeight = null, navState = null, carregarImagem = true }) {
+function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHeight = null, carregarImagem = true }) {
   const goTo = useGoTo()
 
   const cardStyle = proporcaoNatural
@@ -333,7 +128,7 @@ function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHe
       className={['cliente-card', 'cliente-card--ativo', carousel ? 'cliente-card--carousel' : '', !clickable ? 'cliente-card--sem-link' : ''].join(' ')}
       style={cardStyle}
       data-idx={idx}
-      onClick={clickable ? () => goTo(entrada.href, null, navState) : undefined}
+      onClick={clickable ? () => goTo(entrada.href) : undefined}
     >
       {entrada.capa && (
         // Sem loading="lazy": o card fica posicionado via transform (não no
@@ -447,30 +242,26 @@ function TimelineBar({ labels, xRef, tiltDeltaRef, timelineTrackRef, usaCarrosse
   )
 }
 
+const SEM_ENTRADAS = []
+
 /* ── Componente principal ── */
 export default function CasesTimeline({
   conteudo,               // 'marca' | 'especialidade' | 'quarentaAnos' | 'unified'
-  tipo,                   // retrocompat: 'cliente' | 'especialidade'
   slug,
   contexto = 'case',      // 'pagina' | 'case'
   tema     = 'claro',     // 'claro'  | 'escuro'
   proporcaoNatural = true,
-  navState = null,
-  entradasPre = null,     // p/ modo unified: entradas já montadas pela página
-  anchorMap   = null,     // p/ modo unified: slug -> entry id (rolagem por âncora)
+  entradas = SEM_ENTRADAS, // já montadas no servidor (ver src/lib/conteudo.js)
   marcasPorEspecialidade = null, // p/ modo unified: slug da especialidade -> slug da marca
   initialEntryId = null,  // p/ modo unified embutido: centra neste entry ao montar
 }) {
-  // Resolve tipo/conteudo
-  const tipoResolvido = conteudo ?? (tipo === 'cliente' ? 'marca' : (tipo ?? 'marca'))
+  const tipoResolvido = conteudo
 
   const goTo = useGoTo()
 
-  const [entradas, setEntradas] = useState([])
-  const [carregando, setCarregando] = useState(true)
-  const [logo, setLogo]         = useState(null)
-  // Marcas (logo + descrição) e a especialidade que está na tela agora.
-  const [agencias, setAgencias] = useState(null)
+  // Logo do site, e marcas (logo + descrição) pro topo da página
+  const { logo, agencias } = useMenuData()
+  // A especialidade que está na tela agora
   const [espVista, setEspVista] = useState(null)
   const espAtivaRef  = useRef(null)
   const entradasRef  = useRef([])
@@ -502,23 +293,6 @@ export default function CasesTimeline({
   // renderizar a régua de eras.
   const eras = []
 
-  // Logo para contexto 'pagina' (não quarentaAnos)
-  useEffect(() => {
-    if (contexto === 'pagina' && tipoResolvido !== 'quarentaAnos') {
-      apiGet('logo-site?populate=logo').then(setLogo)
-    }
-  }, [contexto, tipoResolvido])
-
-  // Marcas, pro logo e pra descrição do topo. Sai da MESMA chamada cacheada
-  // que o menu do site já faz (/api/menu-data) — nada de uma requisição só
-  // pra isso.
-  useEffect(() => {
-    if (contexto !== 'pagina' || tipoResolvido === 'quarentaAnos') return
-    let vivo = true
-    fetchMenuData().then(d => { if (vivo && d) setAgencias(d.agencias ?? []) })
-    return () => { vivo = false }
-  }, [contexto, tipoResolvido])
-
   // O tick lê as entradas por ref: ele roda num efeito que não depende delas.
   useEffect(() => { entradasRef.current = entradas }, [entradas])
 
@@ -542,69 +316,6 @@ export default function CasesTimeline({
     return () => ro.disconnect()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proporcaoNatural, entradas.length])
-
-  // Aquece cache HTTP
-  useEffect(() => {
-    if (!slug || tipoResolvido === 'quarentaAnos') return
-    try {
-      const saved = JSON.parse(localStorage.getItem(`tv1-cases-${tipoResolvido}-${slug}`) ?? '[]')
-      saved.forEach(url => { const img = new Image(); img.src = url })
-    } catch {}
-  }, [tipoResolvido, slug])
-
-  // Fetch de dados
-  useEffect(() => {
-    // Modo unified: a página já montou as entradas, só repassa.
-    if (tipoResolvido === 'unified') {
-      if (entradasPre) {
-        setEntradas(entradasPre)
-        setCarregando(false)
-      }
-      return
-    }
-    if (tipoResolvido === 'quarentaAnos') {
-      apiGet(
-        'cases-quarenta-anos' +
-        '?populate[imagem_capa]=true' +
-        '&populate[imagem_timeline]=true' +
-        '&populate[cliente]=true' +
-        '&populate[agencia]=true' +
-        '&populate[tema]=true' +
-        '&populate[blocos][populate]=*' +
-        '&sort=Data:desc' +
-        '&pagination[limit]=100'
-      ).then(data => {
-        setEntradas(montarEntradas(data ?? [], 'quarentaAnos'))
-        setCarregando(false)
-      })
-      return
-    }
-
-    if (!slug) { setCarregando(false); return }
-
-    const filtro = tipoResolvido === 'especialidade'
-      ? `filters[especialidade][slug][$eq]=${slug}`
-      : `filters[cliente][slug][$eq]=${slug}`
-
-    axios.get(
-      `${STRAPI}/api/cases?${filtro}` +
-      `&populate[cliente]=true` +
-      `&populate[especialidade]=true` +
-      `&populate[sub_especialidade][populate][especialidade]=true` +
-      `&populate[imagem_capa]=true` +
-      `&populate[imagem_timeline]=true` +
-      `&populate[blocos][populate]=*` +
-      `&sort=Data:desc`
-    )
-      .then(r => {
-        const novas = montarEntradas(r.data.data ?? [], tipoResolvido, slug)
-        setEntradas(novas)
-        const urls = novas.map(e => mediaUrl(e.capa)).filter(Boolean)
-        try { localStorage.setItem(`tv1-cases-${tipoResolvido}-${slug}`, JSON.stringify(urls)) } catch {}
-      })
-      .catch(() => {})
-      .finally(() => setCarregando(false))
-  }, [tipoResolvido, slug, entradasPre])
 
   // Mantém labelsRef em sincronia para o tick poder ler sem fechar sobre o state
   useEffect(() => {
@@ -1068,11 +779,6 @@ export default function CasesTimeline({
     }
   }, [n, usaCarrossel, contexto, initialEntryId])
 
-  if (carregando) return (
-    <div className="cases-timeline cases-timeline--case" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div className="cliente-loading__spinner" />
-    </div>
-  )
   if (!n) return null
 
   const triplicadas = usaCarrossel
@@ -1150,12 +856,12 @@ export default function CasesTimeline({
       {usaCarrossel ? (
         <div className="cliente-viewport" ref={viewportRef}>
           <div className="cliente-track" ref={trackRef}>
-            {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} navState={navState} carregarImagem={loadedIndicesRef.current.has(e._idx)} />)}
+            {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} carregarImagem={loadedIndicesRef.current.has(e._idx)} />)}
           </div>
         </div>
       ) : (
         <div className={`cliente-static cliente-static--${n}`} ref={viewportRef}>
-          {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel={false} proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} navState={navState} />)}
+          {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel={false} proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} />)}
         </div>
       )}
 

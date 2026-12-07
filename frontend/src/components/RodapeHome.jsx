@@ -1,3 +1,4 @@
+'use client'
 import marcaTv1 from '../assets/Marca TV1.svg'
 import { mediaUrl, externalUrl } from '../utils/strapi.js'
 import { useGoTo } from '../transition.jsx'
@@ -26,7 +27,7 @@ export default function RodapeHome({ links = [], endereco, cnpj, redes }) {
   return (
     <footer className="rodape-home">
       <div className="rodape-home__marca">
-        <img src={marcaTv1} alt="TV1" />
+        <img src={marcaTv1.src} alt="TV1" />
       </div>
 
       {/* As mesmas páginas do menu de CONTATO, com os mesmos nomes — saem da

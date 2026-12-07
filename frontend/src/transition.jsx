@@ -1,7 +1,7 @@
+'use client'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavegar } from './navegacao.js'
 import { CAMERA_START_TIME } from './cameraConfig.js'
-import { prefetchQuarentaAnos } from './pages/QuarentaAnosPage.jsx'
 import { CAMERA_WEBM, CAMERA_MOV } from './videos.js'
 
 const Ctx = createContext(null)
@@ -19,18 +19,23 @@ export function useCameraAtiva() {
 }
 
 export function TransitionProvider({ children }) {
-  const navigate = useNavigate()
+  const { navegar, pendente, preparar } = useNavegar()
   const [ativa, setAtiva] = useState(false)
+  // A cartela só sai quando a página nova já está na tela. A câmera também
+  // navega, mas tem a própria cobertura: ali a cartela não entra.
+  const [viaCartela, setViaCartela] = useState(false)
   const [cameraAnim, setCameraAnim] = useState(null) // null | { rect, pronta, expanded }
   const timer = useRef(null)
   const overlayVideoRef = useRef(null)
 
-  const goTo = useCallback((path, onNavigated, state) => {
+  const goTo = useCallback((path, onNavigated) => {
     clearTimeout(timer.current)
     setCameraAnim(null) // clicou em outro link com a câmera ainda carregando
     setAtiva(true)
+    setViaCartela(true)
+    preparar(path)
     timer.current = setTimeout(() => {
-      navigate(path, state ? { state } : undefined)
+      navegar(path)
       // Sem isso, navegar pra uma rota que já é a atual (ex: clicar em
       // "Pessoas" estando em /pessoas) não remonta a página e a posição de
       // scroll antiga fica — o usuário espera voltar pro topo.
@@ -38,13 +43,13 @@ export function TransitionProvider({ children }) {
       setAtiva(false)
       if (onNavigated) onNavigated()
     }, 560)
-  }, [navigate])
+  }, [navegar, preparar])
 
   const startCamera = useCallback((rect) => {
     // Pré-busca a página de destino em paralelo com a animação do vídeo (~3s)
-    prefetchQuarentaAnos()
+    preparar('/quarenta-anos')
     setCameraAnim(p => p ?? { rect, pronta: false, expanded: false })
-  }, [])
+  }, [preparar])
 
   // Esconde o conteúdo do menu enquanto a câmera está ativa para que o alpha
   // do vídeo não mostre o texto do menu por trás durante a animação
@@ -94,7 +99,7 @@ export function TransitionProvider({ children }) {
   return (
     <Ctx.Provider value={{ goTo, startCamera, cameraAtiva: !!cameraAnim?.pronta }}>
       {children}
-      <div className={`cartela ${ativa ? 'cartela--ativa' : ''}`} />
+      <div className={`cartela ${ativa || (pendente && viaCartela) ? 'cartela--ativa' : ''}`} />
       {cameraAnim && (
         <video
           ref={overlayVideoRef}
@@ -117,7 +122,8 @@ export function TransitionProvider({ children }) {
             // Vídeo original tem 5.033s; threshold 4.9 = quase no fim
             if (e.target.currentTime >= 4.9) {
               e.target.pause()
-              navigate('/quarenta-anos')
+              setViaCartela(false)
+              navegar('/quarenta-anos')
               // Clicar na câmera estando já em /quarenta-anos não remonta a
               // página — sem isso, ficava na mesma posição de scroll antiga.
               window.scrollTo(0, 0)

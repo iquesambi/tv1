@@ -1,3 +1,4 @@
+'use client'
 import { useGoTo } from '../transition.jsx'
 import { externalUrl, mediaUrl } from '../utils/strapi.js'
 import { textoDaMarca } from '../utils/marcas.js'
