@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useGoTo } from '../transition.jsx'
 import MobileMenu from '../components/MobileMenu.jsx'
 import { useMenuData } from '../menuData.jsx'
@@ -93,7 +93,9 @@ function gruposDeLabels(entradas) {
 }
 
 /* ── Card ── */
-function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHeight = null, carregarImagem = true }) {
+// memo: trocar a marca do topo (ou liberar mais fotos) redesenhava os 180 cards
+// no meio da rolagem, e a timeline engasgava.
+const CaseCard = memo(function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHeight = null, carregarImagem = true }) {
   const goTo = useGoTo()
 
   const cardStyle = proporcaoNatural
@@ -143,7 +145,7 @@ function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHe
       </div>
     </div>
   )
-}
+})
 
 /* ── Timeline bar ── */
 function TimelineBar({ labels, xRef, tiltDeltaRef, timelineTrackRef, usaCarrossel, onLabelClick, arrowRef, onArrowClick, eras, erasTrackRef }) {
@@ -799,11 +801,11 @@ export default function CasesTimeline({
 
   const triplicadas = usaCarrossel
     ? [
-        ...entradas.map((e, i) => ({ ...e, _key: `a-${e.id}`, _idx: i })),
-        ...entradas.map((e, i) => ({ ...e, _key: `b-${e.id}`, _idx: i })),
-        ...entradas.map((e, i) => ({ ...e, _key: `c-${e.id}`, _idx: i })),
+        ...entradas.map((e, i) => ({ entrada: e, _key: `a-${e.id}`, _idx: i })),
+        ...entradas.map((e, i) => ({ entrada: e, _key: `b-${e.id}`, _idx: i })),
+        ...entradas.map((e, i) => ({ entrada: e, _key: `c-${e.id}`, _idx: i })),
       ]
-    : entradas.map((e, i) => ({ ...e, _key: e.id, _idx: i }))
+    : entradas.map((e, i) => ({ entrada: e, _key: e.id, _idx: i }))
 
   // Marca da seção na tela: o logo troca o do site e a descrição aparece ao
   // lado. Enquanto as marcas não chegaram (ou a especialidade não tem marca),
@@ -872,12 +874,12 @@ export default function CasesTimeline({
       {usaCarrossel ? (
         <div className="cliente-viewport" ref={viewportRef}>
           <div className="cliente-track" ref={trackRef}>
-            {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} carregarImagem={loadedIndicesRef.current.has(e._idx)} />)}
+            {triplicadas.map(e => <CaseCard key={e._key} entrada={e.entrada} idx={e._idx} carousel proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} carregarImagem={loadedIndicesRef.current.has(e._idx)} />)}
           </div>
         </div>
       ) : (
         <div className={`cliente-static cliente-static--${n}`} ref={viewportRef}>
-          {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel={false} proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} />)}
+          {triplicadas.map(e => <CaseCard key={e._key} entrada={e.entrada} idx={e._idx} carousel={false} proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} />)}
         </div>
       )}
 
