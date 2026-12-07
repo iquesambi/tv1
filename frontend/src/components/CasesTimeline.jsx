@@ -413,7 +413,14 @@ export default function CasesTimeline({
     const track     = usaCarrossel ? trackRef.current : viewportRef.current
     if (!container || !track) return
 
-    const oneSet = usaCarrossel ? track.scrollWidth / 3 : 0
+    // Uma volta do loop: distância entre um card e a cópia dele. scrollWidth / 3
+    // não serve, porque falta o último espaço entre cards e o giro muda o valor
+    // no meio do movimento; a timeline dava um pulo ao recomeçar.
+    const medirVolta = () => {
+      const [a, b] = [track.children[0], track.children[n]]
+      return a && b ? b.offsetLeft - a.offsetLeft : track.scrollWidth / 3
+    }
+    const oneSet = usaCarrossel ? medirVolta() : 0
     xRef.current.x   = usaCarrossel ? -oneSet : 0
     xTargetRef.current = null
     tiltDeltaRef.current = 0
@@ -601,7 +608,7 @@ export default function CasesTimeline({
         // Recalcula oneSet do estado atual do DOM — pode ter mudado depois que
         // imagens/fontes carregaram. Sem isso, posicionamento usa valor antigo
         // e os labels viram um amontoado em cima do "1997".
-        const currentOneSet = track.scrollWidth / 3
+        const currentOneSet = medirVolta()
         oneSetRef.current = currentOneSet
         const sets = timelineTrackRef.current.querySelectorAll('.timeline__labels-set')
         sets.forEach(s => { s.style.width = `${currentOneSet}px` })
@@ -826,7 +833,7 @@ export default function CasesTimeline({
         </div>
       )}
       {contexto === 'pagina' && tipoResolvido !== 'quarentaAnos' && (
-        <div className="cases-timeline__header cases-timeline__header--pagina">
+        <div className={`cases-timeline__header cases-timeline__header--pagina${tipoResolvido === 'unified' ? ' cases-timeline__header--marcas' : ''}`}>
           {/* Logo da marca responsável pela especialidade que está na tela,
               caindo no logo do site quando ela não tem marca (ou é a própria
               tv1). O clique continua levando pra home nos dois casos — no
