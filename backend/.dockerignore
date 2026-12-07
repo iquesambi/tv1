@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+.tmp
+.strapi
+.cache
+.vercel
+build
+dist
+node_modules
+scripts
+public/uploads/*
+!public/uploads/.gitkeep

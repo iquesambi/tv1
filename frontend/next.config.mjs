@@ -3,6 +3,14 @@ export default {
   // Há outro package-lock acima desta pasta; sem isto o Next adivinha a raiz.
   turbopack: { root: import.meta.dirname },
 
+  // Larguras usadas por cloudinary() (src/utils/strapi.js) com mídia no Blob
+  images: {
+    deviceSizes: [320, 800, 1200, 1600],
+    imageSizes: [],
+    minimumCacheTTL: 31536000,
+    remotePatterns: [{ protocol: 'https', hostname: '*.public.blob.vercel-storage.com' }],
+  },
+
   async redirects() {
     return [
       // A antiga página de vagas foi removida; links antigos caem no formulário.

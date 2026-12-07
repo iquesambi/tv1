@@ -26,7 +26,7 @@ export function meta({ titulo: bruto, descricao, caminho, imagem }) {
     alternates: { canonical: caminho },
     openGraph: {
       title: titulo || 'TV1', description, url: caminho, siteName: 'TV1', locale: 'pt_BR', type: 'website',
-      images: imagem ? [{ url: cloudinary(imagem, 'w_1200,h_630,c_fill'), width: 1200, height: 630 }] : undefined,
+      images: imagem ? [{ url: cloudinary(imagem, 'w_1200,h_630,c_fill') }] : undefined,
     },
     twitter: { card: imagem ? 'summary_large_image' : 'summary' },
   }

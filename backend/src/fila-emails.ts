@@ -122,6 +122,8 @@ async function enviarParaResend(payload: Record<string, unknown>): Promise<Resul
 }
 
 export async function processarFila() {
+  // Sem chave (Strapi de teste, computador local) nada sai: fica tudo pendente
+  if (!process.env.RESEND_API_KEY) return;
   if (Date.now() < pausadoAte) return;
   // Envio que chega com a fila rodando não pode esperar o próximo cron:
   // marca pra rodar de novo assim que a rodada atual terminar.

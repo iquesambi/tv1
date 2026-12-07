@@ -52,7 +52,8 @@ async function montar(clienteSlug: string | null, caseSlug: string): Promise<Cas
 
 export async function getCaseDetailCache(clienteSlug: string | null, caseSlug: string): Promise<CaseDetail> {
   const key = `${clienteSlug ?? ''}/${caseSlug}`;
-  if (cache.has(key)) return cache.get(key)!;
+  // Na Vercel pode haver mais de uma instância, e a invalidação só alcança uma
+  if (cache.has(key) && !process.env.NA_VERCEL) return cache.get(key)!;
   if (building.has(key)) return building.get(key)!;
   const minhaGeneration = generation;
   const promise = montar(clienteSlug, caseSlug)

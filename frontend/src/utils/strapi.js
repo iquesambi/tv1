@@ -10,10 +10,17 @@ export const externalUrl = (url) => {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`
 }
 
-// Versão redimensionada da imagem, com formato e qualidade automáticos, direto
-// na URL do Cloudinary.
+// Versão redimensionada da imagem, com formato e qualidade automáticos. No
+// Cloudinary, direto na URL; no Vercel Blob, pelo redimensionador do Next (a
+// largura precisa estar em images.deviceSizes, no next.config). SVG e GIF vão
+// como são.
 export const cloudinary = (obj, transformacao) => {
   const url = mediaUrl(obj)
+  if (url?.includes('.public.blob.vercel-storage.com/')) {
+    const largura = transformacao.match(/w_(\d+)/)?.[1]
+    if (!largura || /\.(svg|gif)$/i.test(url)) return url
+    return `/_next/image?url=${encodeURIComponent(url)}&w=${largura}&q=75`
+  }
   if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url
   return url.replace('/upload/', `/upload/${transformacao},q_auto,f_auto/`)
 }

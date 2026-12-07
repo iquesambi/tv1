@@ -10,9 +10,12 @@ import { clientesGridRoute, invalidarClientesGridCache } from './clientes-grid-c
 import { caseDetailRoute, invalidarCaseDetailCache } from './case-detail-cache';
 import { casePreviewRoute } from './case-preview';
 import { processarFila } from './fila-emails';
+import { avisarSite } from './avisar-site';
 
 export default {
   register({ strapi }) {
+    avisarSite(strapi);
+
     // Uma pasta de API sem content-type não é carregada no Strapi v5, então
     // registramos as rotas utilitárias direto no router do servidor.
     strapi.server.routes([

@@ -1,0 +1,19 @@
+# Strapi na Vercel (container que dorme sem uso). Banco: Neon. Mídia: Vercel Blob.
+# O Render não usa este arquivo.
+FROM node:22-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY providers ./providers
+RUN npm ci
+COPY . .
+ENV NODE_ENV=production
+RUN npm run build && npm prune --omit=dev
+
+FROM node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=80 NA_VERCEL=true \
+    DATABASE_CLIENT=postgres DATABASE_POOL_MIN=0 DATABASE_POOL_MAX=5 \
+    STRAPI_TELEMETRY_DISABLED=true STRAPI_DISABLE_UPDATE_NOTIFICATION=true
+COPY --from=build /app ./
+EXPOSE 80
+CMD ["node", "node_modules/@strapi/strapi/bin/strapi.js", "start"]

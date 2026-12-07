@@ -220,7 +220,8 @@ async function montar(): Promise<CasesTimelineData> {
 }
 
 export async function getCasesTimelineCache(): Promise<CasesTimelineData> {
-  if (cache) return cache;
+  // Na Vercel pode haver mais de uma instância, e a invalidação só alcança uma
+  if (cache && !process.env.NA_VERCEL) return cache;
   if (building) return building;
   const minhaGeneration = generation;
   building = montar()

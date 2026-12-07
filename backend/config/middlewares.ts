@@ -18,6 +18,8 @@ const PREVIEW_FIREBASE = /^https:\/\/tv1-site--[a-z0-9-]+\.web\.app$/;
 const config: Core.Config.Middlewares = [
   'strapi::logger',
   'strapi::errors',
+  // Na Vercel, respostas acima de 4,5 MB são recusadas
+  ...(process.env.NA_VERCEL ? ['strapi::compression' as const] : []),
 
   {
     name: 'strapi::security',
@@ -28,8 +30,8 @@ const config: Core.Config.Middlewares = [
           // Mídia vem do Cloudinary — sem isso, o CSP padrão do Strapi só
           // libera market-assets.strapi.io e as miniaturas no admin (media
           // library, listagem de Cases etc.) ficam quebradas.
-          'img-src': ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', 'res.cloudinary.com'],
-          'media-src': ["'self'", 'data:', 'blob:', 'res.cloudinary.com'],
+          'img-src': ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', 'res.cloudinary.com', 'https://*.public.blob.vercel-storage.com'],
+          'media-src': ["'self'", 'data:', 'blob:', 'res.cloudinary.com', 'https://*.public.blob.vercel-storage.com'],
         },
       },
     },

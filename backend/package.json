@@ -19,12 +19,14 @@
     "@strapi/plugin-users-permissions": "5.43.0",
     "@strapi/provider-upload-cloudinary": "^5.46.0",
     "@strapi/strapi": "5.43.0",
+    "@vercel/blob": "^2.9.0",
     "better-sqlite3": "12.8.0",
     "pg": "^8.20.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.0.0",
-    "styled-components": "^6.0.0"
+    "styled-components": "^6.0.0",
+    "tv1-upload-vercel-blob": "file:providers/upload-vercel-blob"
   },
   "devDependencies": {
     "@types/node": "^20",
