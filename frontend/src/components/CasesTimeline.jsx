@@ -699,6 +699,7 @@ export default function CasesTimeline({
     }
 
     let frameCount = 0
+    let giroAplicado = null
     const tick = () => {
       // A cada ~12 frames (uns 200ms) — não precisa checar toda hora,
       // arrastar/animar não move o suficiente pra mudar a janela frame a frame.
@@ -719,6 +720,12 @@ export default function CasesTimeline({
       const targetTilt = Math.max(-GIRO_MAX, Math.min(GIRO_MAX, tiltDeltaRef.current * 0.55))
       tilt += (targetTilt - tilt) * 0.08
       tiltDeltaRef.current *= 0.91
+
+      // Todas as medidas ANTES de qualquer escrita: intercalar as duas obriga
+      // o navegador a recalcular a página uma vez por card, a cada quadro.
+      const vw = container.clientWidth
+      const medidas = cards.map(card => [card.offsetLeft, card.offsetWidth])
+
       if (usaCarrossel) {
         const os = oneSetRef.current
         if (xRef.current.x < -2 * os) xRef.current.x += os
@@ -727,12 +734,15 @@ export default function CasesTimeline({
         if (timelineTrackRef.current) timelineTrackRef.current.style.transform = `translateX(${xRef.current.x}px)`
         if (erasTrackRef.current) erasTrackRef.current.style.transform = `translateX(${xRef.current.x}px)`
       }
-      const vw = container.clientWidth
-      cards.forEach(card => {
-        card.style.transform = `perspective(700px) rotateY(${tilt}deg)`
+      // Parado, o giro não muda: não há o que reescrever nos cards
+      const giro = `perspective(700px) rotateY(${tilt.toFixed(3)}deg)`
+      const girou = giro !== giroAplicado
+      giroAplicado = giro
+      cards.forEach((card, i) => {
+        if (girou) card.style.transform = giro
         // Marca cards 100% visíveis no viewport
-        const left  = card.offsetLeft + xRef.current.x
-        const right = left + card.offsetWidth
+        const left  = medidas[i][0] + xRef.current.x
+        const right = left + medidas[i][1]
         const visivel = left >= -1 && right <= vw + 1
         card.classList.toggle('cliente-card--visivel', visivel)
       })
@@ -743,12 +753,12 @@ export default function CasesTimeline({
         const fsc    = firstSetCardsRef.current
         const oneSet = oneSetRef.current
         let hasRight = false
-        fsc.forEach((card, idx) => {
+        fsc.forEach((_, idx) => {
           // Normaliza (mod oneSet) pra achar a cópia certa do card num
           // carrossel em loop infinito — "+oneSet" cru só valia perto da
           // posição inicial de x.
-          const left  = ((card.offsetLeft + xRef.current.x) % oneSet + oneSet) % oneSet
-          const right = left + card.offsetWidth
+          const left  = ((medidas[idx][0] + xRef.current.x) % oneSet + oneSet) % oneSet
+          const right = left + medidas[idx][1]
           if (left >= -1 && right <= vw + 1) seenLabelsRef.current.add(idx)
           if (right > vw + 10) hasRight = true
         })
