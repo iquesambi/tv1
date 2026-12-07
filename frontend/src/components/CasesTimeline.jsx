@@ -74,11 +74,11 @@ const ALTURAS = [460, 340, 400, 310, 380]
 //   - GIRO_MAX: o maior ângulo do card, em graus;
 //   - FOLGA_DO_GIRO: fração da altura da faixa que a foto pode ocupar parada,
 //     pra caber inteira girada no máximo. Conta no card mais largo (380px):
-//     a borda da frente avança 190·sen(25°) ≈ 80px rumo à câmera e cresce
-//     700 / (700 − 80) ≈ 1,13× — logo a foto parada usa 1 / 1,13 ≈ 0,88.
+//     a borda da frente avança 190·sen(40°) ≈ 122px rumo à câmera e cresce
+//     700 / (700 − 122) ≈ 1,21× — logo a foto parada usa 1 / 1,21 ≈ 0,82.
 // Mexer no ângulo pede refazer a conta da folga.
-const GIRO_MAX = 25
-const FOLGA_DO_GIRO = 0.88
+const GIRO_MAX = 40
+const FOLGA_DO_GIRO = 0.82
 const alturaParaIdx = (idx) => ALTURAS[idx % ALTURAS.length]
 
 /* ── grupos de labels ── */
