@@ -64,21 +64,20 @@ const medidasLogo = (marca) => ({
 
 const ALTURAS = [460, 340, 400, 310, 380]
 
-// Giro 3D dos cards enquanto o carrossel anda (perspective 700px, rotateY).
-// Girado, o lado do card que vem pra frente cresce na perspectiva — e o
-// viewport não corta na vertical (de propósito, pro giro aparecer inteiro;
-// ver clip-path em ClientePage.css). Sem limite, o giro chegava a 60°: a
-// borda da frente crescia ~28% e a foto mais alta, que já ocupava a faixa
-// toda, subia até 53px por cima do logo e da descrição da marca no topo, e
-// descia sobre a régua. Os dois números andam juntos:
-//   - GIRO_MAX: o maior ângulo do card, em graus;
-//   - FOLGA_DO_GIRO: fração da altura da faixa que a foto pode ocupar parada,
-//     pra caber inteira girada no máximo. Conta no card mais largo (380px):
-//     a borda da frente avança 190·sen(40°) ≈ 122px rumo à câmera e cresce
-//     700 / (700 − 122) ≈ 1,21× — logo a foto parada usa 1 / 1,21 ≈ 0,82.
-// Mexer no ângulo pede refazer a conta da folga.
-const GIRO_MAX = 40
-const FOLGA_DO_GIRO = 0.82
+// Giro 3D dos cards enquanto o carrossel anda. Girado, o lado do card que vem
+// pra frente cresce na perspectiva, e o viewport não corta na vertical (de
+// propósito, pro giro aparecer inteiro; ver clip-path em ClientePage.css). Sem
+// proteção, a foto alta subia por cima do logo e da descrição da marca, e
+// descia sobre a régua. Por isso ela encolhe só enquanto gira, o bastante pra
+// borda da frente caber na faixa; parada, volta ao tamanho cheio. Quem já tem
+// folga gira sem encolher.
+const GIRO_MAX = 60
+const PERSPECTIVA = 700
+const escalaNoGiro = (graus, largura, altura, faixa) => {
+  const limite = Math.max(faixa, altura) // quem já passa da faixa parado só não cresce
+  const avanco = (largura / 2) * Math.sin(Math.abs(graus) * Math.PI / 180)
+  return Math.min(1, (limite * PERSPECTIVA) / (altura * PERSPECTIVA + limite * avanco))
+}
 const alturaParaIdx = (idx) => ALTURAS[idx % ALTURAS.length]
 
 /* ── grupos de labels ── */
@@ -111,8 +110,7 @@ function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHe
         display: 'block',
         width: '100%',
         height: 'auto',
-        // A faixa inteira menos a folga do giro 3D — ver GIRO_MAX.
-        maxHeight: maxImageHeight ? `${maxImageHeight * FOLGA_DO_GIRO}px` : `${70 * FOLGA_DO_GIRO}vh`,
+        maxHeight: maxImageHeight ? `${maxImageHeight}px` : '70vh',
         // "fill" esticava/distorcia: quando max-height limita a altura, a
         // largura (travada em 100%) não acompanha, e a caixa fica com uma
         // proporção diferente da imagem real. "contain" nunca corta nem
@@ -724,7 +722,8 @@ export default function CasesTimeline({
       // Todas as medidas ANTES de qualquer escrita: intercalar as duas obriga
       // o navegador a recalcular a página uma vez por card, a cada quadro.
       const vw = container.clientWidth
-      const medidas = cards.map(card => [card.offsetLeft, card.offsetWidth])
+      const faixa = container.clientHeight
+      const medidas = cards.map(card => [card.offsetLeft, card.offsetWidth, card.offsetHeight])
 
       if (usaCarrossel) {
         const os = oneSetRef.current
@@ -735,11 +734,11 @@ export default function CasesTimeline({
         if (erasTrackRef.current) erasTrackRef.current.style.transform = `translateX(${xRef.current.x}px)`
       }
       // Parado, o giro não muda: não há o que reescrever nos cards
-      const giro = `perspective(700px) rotateY(${tilt.toFixed(3)}deg)`
+      const giro = `perspective(${PERSPECTIVA}px) rotateY(${tilt.toFixed(3)}deg)`
       const girou = giro !== giroAplicado
       giroAplicado = giro
       cards.forEach((card, i) => {
-        if (girou) card.style.transform = giro
+        if (girou) card.style.transform = `${giro} scale(${escalaNoGiro(tilt, medidas[i][1], medidas[i][2], faixa).toFixed(4)})`
         // Marca cards 100% visíveis no viewport
         const left  = medidas[i][0] + xRef.current.x
         const right = left + medidas[i][1]
