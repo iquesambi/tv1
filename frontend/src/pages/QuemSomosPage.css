@@ -25,10 +25,42 @@
 
 /* ── PRIMEIRA DOBRA ──────────────────── */
 
+/* ── PRIMEIRA DOBRA ──────────────────────────────────────────────────────────
+   Reprodução da arte como UMA GRADE, e não como peças ajustadas uma a uma.
+   Medi a referência no pixel e converti tudo pra unidades do corpo do título
+   (--qs-t). Em unidades do título a arte é:
+
+     coluna do título .......  9,9t   (do início do título à borda da assinatura)
+     vão ....................  2,7t
+     coluna de texto ........  6,8t
+     composição inteira ..... 19,4t, centrada na página
+     corpo do texto ......... 0,241t
+
+   e duas amarrações verticais:
+     - o texto COMEÇA no topo da caixa alta ("À ERA DA"), com o itálico acima;
+     - o texto TERMINA na base da primeira linha da assinatura.
+
+   Como tudo é múltiplo de --qs-t, a dobra inteira escala junto com a tela — e
+   as amarrações valem por construção da grade, não por conta de padding. */
+
 .qs-dobra {
   height: 100vh;
   display: flex;
   flex-direction: column;
+
+  /* Corpo do título. Fluido com a largura da janela (3,8vw), com piso e teto
+     só pros extremos. É a unidade de toda a grade abaixo. O teto é alto (só
+     trava acima de 2600px): com ele em 72px, num monitor de 2560 a composição
+     parava de crescer e ficava miúda no meio da tela, ocupando metade da
+     altura — a arte é proporcional em qualquer tamanho. */
+  --qs-t: calc(clamp(34px, 3.8vw, 100px) * var(--qs-escala, 1));
+
+  /* Margem lateral da composição: o que sobra da largura depois dos 19,4t,
+     dividido por dois — a composição fica centrada, como na arte. Mora aqui,
+     e não na seção, porque o LOGO do cabeçalho usa a mesma margem: na arte o
+     logo e o título nascem na mesma vertical. O 100% resolve na largura da
+     dobra tanto no cabeçalho quanto na seção, que são filhos dela. */
+  --qs-margem: max(80px, calc((100% - var(--qs-t) * 19.4) / 2));
 }
 
 /* Bloco da intro desligado no CMS: a dobra encolhe pro header, sem deixar
@@ -37,89 +69,120 @@
   height: auto;
 }
 
-/* ── INTRO ───────────────────────────── */
+/* O logo acompanha a margem da composição (só com a intro ligada — sem ela não
+   há título pra alinhar, e o cabeçalho fica no padrão do site). */
+.qs-dobra:not(.qs-dobra--so-header) .page-header {
+  padding-left: var(--qs-margem);
+  padding-right: var(--qs-margem);
+}
 
 .qs-intro {
-  flex: 1;
-  /* Sem isso o item flex cresce além da sobra da dobra (min-height: auto
-     não deixa encolher abaixo do conteúdo) e vaza por baixo — e a medida
-     de "espaço disponível" usada pra calcular a escala vinha errada, já
-     refletindo a altura estourada. */
-  min-height: 0;
+  /* Centrada na vertical no espaço abaixo do cabeçalho. Na arte o centro da
+     composição fica a 56% da dobra, que é exatamente o meio desse espaço. A
+     altura é a do conteúdo — quem define é o texto, que atravessa a grade. */
+  margin-block: auto;
+  flex-shrink: 0;
+
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 48px;
-  padding: 0 80px;
-  align-items: center;
+  grid-template-columns: calc(var(--qs-t) * 9.9) calc(var(--qs-t) * 6.8);
+  column-gap: calc(var(--qs-t) * 2.7);
+  /* O texto ocupa as três linhas da direita. A do meio é flexível: ela cresce
+     o que for preciso pra o texto caber entre o título e a assinatura — é ela
+     o vão da coluna da esquerda, e o tamanho dele sai do texto, não de chute. */
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "titulo     texto"
+    ".          texto"
+    "assinatura texto";
+  padding-inline: var(--qs-margem);
+
+  /* Corpo do texto: 0,241 do título, a razão da arte. Escala junto com ele;
+     o piso de 12px é só pra leitura em notebook pequeno — e ele também
+     acompanha o --qs-escala. Sem isso, quando a dobra precisava encolher pra
+     caber (1280x720), a coluna estreitava mas a letra não, o texto ficava MAIS
+     alto a cada passo e o ajuste despencava até o mínimo, com 18 caracteres
+     por linha. */
+  --qs-texto: max(calc(12px * var(--qs-escala, 1)), calc(var(--qs-t) * 0.241));
+}
+
+/* O par de títulos: mesmo corpo nos dois (medido na arte), caixa alta, e o
+   trecho marcado no CMS em serifada itálica menor. */
+.qs-intro__titulo,
+.qs-intro__assinatura {
+  font-size: var(--qs-t);
+  font-weight: 900;
+  text-transform: uppercase;
+  margin: 0;
 }
 
 .qs-intro__titulo {
-  font-size: clamp(64px, 7.5vw, 108px);
-  font-weight: 900;
-  text-transform: uppercase;
+  grid-area: titulo;
   line-height: 0.95;
-  margin: 0;
   letter-spacing: -0.03em;
+  /* Medida que produz a quebra da arte: o itálico inteiro numa linha (8,1t)
+     e a caixa alta partida em duas (10,3t numa linha só). 8.8t fica entre os
+     dois, com folga dos dois lados; a coluna de 9,9t sozinha ficaria colada
+     no limite da caixa alta. */
+  max-width: calc(var(--qs-t) * 8.8);
 }
 
-/* Segunda parte do título, em itálico serifado — mesmo tratamento de
-   fonte mista do título do bloco "da era". */
-.qs-intro__titulo-italico {
+.qs-intro__assinatura {
+  grid-area: assinatura;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  /* Termina na borda direita da coluna (9,9t), como na arte: o título nasce
+     na margem e a assinatura morre na vertical que fecha a coluna. */
+  text-align: right;
+}
+
+/* Itálico do título: termina a própria linha (as duas metades são de fontes
+   diferentes; correndo juntas, o "À" ficava pendurado no fim do itálico). */
+.qs-intro__titulo-italico,
+.qs-intro__assinatura-italico {
   font-family: 'PP Hatton', 'Georgia', serif;
+  /* 0.68 do corpo: na arte a maiúscula do itálico tem 0,78 da altura da caixa
+     alta, e a Hatton desenha a maiúscula mais alta que a Gilroy no mesmo corpo
+     (0,81 contra 0,74 do em). */
+  font-size: 0.68em;
   font-weight: 500;
   font-style: italic;
   text-transform: none;
-}
-
-/* Coluna da direita: título opcional, texto, título opcional. O limite
-   existe só pra linha não ficar comprida demais em tela larga — abaixo
-   disso a coluna usa o espaço todo da grade. */
-.qs-intro__coluna {
-  display: flex;
-  flex-direction: column;
-  gap: calc(32px * var(--qs-escala, 1));
-  max-width: 620px;
-}
-
-/* Mesmo tratamento do título do bloco "da era": Gilroy black em caixa
-   alta, e o trecho marcado no CMS em serifada itálica, maior. */
-.qs-intro__destaque {
-  font-size: calc(clamp(32px, 3.5vw, 52px) * var(--qs-escala, 1));
-  font-weight: 900;
-  text-transform: uppercase;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-/* O título de baixo fecha a coluna em corpo pequeno, como uma assinatura
-   ("Content driven. Tech inspired."), não como um segundo título grande.
-   Sem uppercase: respeita a caixa digitada no CMS. */
-.qs-intro__destaque--rodape {
-  font-size: calc(20px * var(--qs-escala, 1));
+  /* A Gilroy em caixa alta pede tracking negativo; a serifada não — e o
+     tracking negativo come também o espaço entre palavras ("Da Era da"
+     colado). Espaço de palavra calibrado na razão medida na arte. */
   letter-spacing: normal;
-  text-transform: none;
+  word-spacing: 0.105em;
 }
 
-/* Se houver trecho marcado, ele acompanha o corpo pequeno em vez do
-   tamanho grande da serifada. */
-.qs-intro__destaque--rodape .qs-intro__destaque-italico {
-  font-size: inherit;
+.qs-intro__titulo-italico {
+  display: block;
+  /* Do topo do itálico ao topo da caixa alta vão 1,04t na arte; a linha do
+     itálico sozinha ocupa 0,646t (0.68 de corpo x 0.95 de entrelinha). */
+  margin-bottom: calc(var(--qs-t) * 0.394);
 }
 
-.qs-intro__destaque-italico {
-  font-family: 'PP Hatton', 'Georgia', serif;
-  font-size: calc(clamp(40px, 4.5vw, 68px) * var(--qs-escala, 1));
-  font-weight: 500;
-  font-style: italic;
-  letter-spacing: -0.02em;
-  text-transform: none;
+/* A coluna de texto atravessa as três linhas da grade e é recuada nas duas
+   pontas pra cair nas amarrações da arte:
+   - em cima, 1,04t: o tamanho da linha do itálico, então o texto começa onde
+     começa a caixa alta. Menos 1.2em do próprio texto, pra alinhar as LETRAS
+     e não as caixas (a entrelinha do texto é 1.7, a do título 0.95);
+   - embaixo, 1,05t: a segunda linha da assinatura, então o texto termina na
+     base da primeira. */
+.qs-intro__coluna {
+  grid-area: texto;
+  font-size: var(--qs-texto);
+  margin-top: calc(var(--qs-t) * 1.04 - 1.2em);
+  margin-bottom: calc(var(--qs-t) * 1.05);
 }
 
 .qs-intro__texto {
-  font-size: calc(16px * var(--qs-escala, 1));
+  font-size: 1em;
   font-weight: 400;
   line-height: 1.7;
   color: #000001;
+  /* Emparelha o comprimento das linhas em vez de largar um resto curto na
+     última. Trabalha junto com o semViuvas do JSX. */
+  text-wrap: pretty;
 }
 
 .qs-intro__texto p {
@@ -132,6 +195,55 @@
 
 .qs-intro__texto strong {
   font-weight: 700;
+}
+
+/* ── Empilhado (tablet e celular) ──
+   Abaixo de 1100px as duas colunas da arte não têm largura pra respirar: num
+   iPad deitado (1024) a grade ainda cabia, mas o corpo do texto caía pra
+   11px. Empilha — título, assinatura, texto — e a dobra passa a ter a altura
+   do conteúdo. O mesmo corte está no JS (ajuste de escala). */
+@media (max-width: 1099px) {
+  .qs-dobra {
+    height: auto;
+    min-height: 100vh;
+    --qs-t: clamp(24px, 5.6vw, 44px);
+    --qs-margem: 80px;
+  }
+
+  .qs-intro {
+    margin-block: 0;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas:
+      "titulo"
+      "assinatura"
+      "texto";
+    column-gap: 0;
+    row-gap: 28px;
+    padding: 48px var(--qs-margem) 72px;
+    --qs-texto: 17px;
+  }
+
+  .qs-intro__titulo {
+    max-width: none;
+  }
+
+  .qs-intro__coluna {
+    margin: 24px 0 0;
+    max-width: 34em;
+  }
+}
+
+@media (max-width: 768px) {
+  .qs-dobra {
+    --qs-t: clamp(20px, 6.4vw, 28px);
+    --qs-margem: 24px;
+  }
+
+  .qs-intro {
+    padding: 40px var(--qs-margem) 60px;
+    --qs-texto: 16px;
+  }
 }
 
 /* ── IMAGEM ──────────────────────────── */
@@ -257,21 +369,6 @@
 @media (max-width: 768px) {
   .qs-page {
     --marcas-gutter: 24px;
-  }
-
-  .qs-dobra {
-    height: auto;
-    min-height: 100vh;
-  }
-
-  .qs-intro {
-    grid-template-columns: 1fr;
-    gap: 40px;
-    padding: 40px 24px 60px;
-  }
-
-  .qs-intro__titulo {
-    font-size: 40px;
   }
 
   .qs-terceira-dobra {

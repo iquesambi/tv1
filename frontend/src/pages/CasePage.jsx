@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import Menu, { fetchMenuData } from '../components/Menu.jsx'
+import { useGoTo } from '../transition.jsx'
 import CasesTimeline from '../components/CasesTimeline.jsx'
 import { prefetchCases, getEntradasCache } from './CasesPage.jsx'
 import './CasePage.css'
@@ -431,7 +432,7 @@ function CasePageInner() {
   const [data, setData] = useState(null)
   const [is40Anos, setIs40Anos] = useState(false)
   const [logo, setLogo] = useState(null)
-  const footerRef = useRef(null)
+  const goTo = useGoTo()
   const heroTextRef = useRef(null)
 
   const lsKey = `tv1-case-${caseSlug}`
@@ -640,7 +641,7 @@ function CasePageInner() {
           {logo?.logo && (
             <button
               className="case-hero__logo"
-              onClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={() => goTo('/')}
             >
               <img src={mediaUrl(logo.logo)} alt="TV1" />
             </button>
@@ -702,7 +703,7 @@ function CasePageInner() {
         </div>
       )}
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )

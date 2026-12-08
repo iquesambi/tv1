@@ -17,11 +17,10 @@ import RodapeHome from '../components/RodapeHome.jsx'
 // (Navegação → Home — Rodapé). Assim que for, o CMS manda.
 const ENDERECO_PADRAO = 'R. João Ramalho, 1046 - Perdizes, São Paulo - SP,\nCEP: 05008-002'
 
-// PLACEHOLDER: o CNPJ de verdade ainda não veio da TV1. Está zerado só pra
-// linha existir e ficar visível no layout — TEM que ser trocado (aqui ou,
-// melhor, no Strapi) antes de publicar, porque é justamente esse número que a
-// Meta usa pra verificar que este é o site oficial.
-const CNPJ_PADRAO = 'CNPJ 00.000.000/0001-00'
+// O CNPJ da TV1, igual ao endereço acima: vale enquanto o campo do Strapi
+// (Navegação → Home — Rodapé) não é preenchido. É este número que a Meta usa
+// pra verificar que este é o site oficial, então ele não pode sair da home.
+const CNPJ_PADRAO = 'CNPJ 55.799.357/0001-73'
 
 export default function HomePage() {
   // Mesmo ponto de partida do Menu: os dados embutidos em build time pelo
@@ -53,6 +52,7 @@ export default function HomePage() {
           titulo={blocoMarcas.titulo}
           texto={blocoMarcas.texto}
           marcas={dados?.agencias}
+          clicaveis
         />
       )}
 

@@ -2,6 +2,55 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
+
+    <!-- Cookiebot — banner de consentimento de cookies.
+         Tem que ser o PRIMEIRO script do <head>: é ele que decide o que pode
+         rodar antes do aceite, e qualquer script acima dele (o gtag, abaixo)
+         já teria executado antes de o banner existir.
+         O prefetch do build injeta as tags dele no fim do head, ou seja sempre
+         depois desta — ver scripts/prefetch.js. -->
+    <script id="Cookiebot" src="https://consent.cookiebot.com/uc.js" data-cbid="fe794e5f-14d8-46a7-a491-7aa35408710a" type="text/javascript"></script>
+
+    <!-- Consent Mode do Google: estado PADRÃO de consentimento, negado em tudo
+         menos segurança. Tem que rodar ANTES do gtag.js (abaixo) — é o default
+         que vale enquanto ninguém respondeu o banner, e o gtag guarda os hits
+         em vez de mandar. Quem troca "denied" por "granted" é o Cookiebot,
+         quando o visitante aceita: o uc.js acima avisa o gtag sozinho, por
+         isso não há nada de nosso ligando os dois.
+
+         O data-cookieconsent="ignore" é obrigatório aqui: sem ele o próprio
+         Cookiebot trataria este script como rastreamento e o bloquearia até o
+         aceite — e aí o default nunca chegaria ao gtag, que é justamente o que
+         ele existe pra fazer.
+
+         wait_for_update dá 500ms pro Cookiebot responder antes de o gtag
+         assumir o default; ads_data_redaction limpa os identificadores
+         enquanto o consentimento de anúncio está negado. -->
+    <script data-cookieconsent="ignore">
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('consent', 'default', {
+        ad_personalization: 'denied',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        analytics_storage: 'denied',
+        functionality_storage: 'denied',
+        personalization_storage: 'denied',
+        security_storage: 'granted',
+        wait_for_update: 500,
+      });
+      gtag('set', 'ads_data_redaction', true);
+      gtag('set', 'url_passthrough', false);
+    </script>
+
+    <!-- Declaração de cookies: esta tag não é um banner, ela DESENHA a tabela
+         de cookies no ponto exato em que está escrita. No <head> ela não
+         mostra nada — o lugar dela é dentro do corpo da página de Política de
+         Privacidade, que este site ainda não tem (não há rota de privacidade
+         em main.jsx). Fica aqui, carregada e inofensiva, pra quando a página
+         existir: aí ela desce pra lá. -->
+    <script id="CookieDeclaration" src="https://consent.cookiebot.com/fe794e5f-14d8-46a7-a491-7aa35408710a/cd.js" type="text/javascript" async></script>
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TV1</title>
@@ -11,6 +60,10 @@
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-279PERSVFT"></script>
     <script>
+      // dataLayer e gtag() já vêm declarados no bloco de Consent Mode, no alto
+      // do head. As duas linhas abaixo ficam repetidas de propósito: são
+      // idempotentes (o `||` preserva a fila, e a função é a mesma), e assim
+      // este bloco continua valendo por si se o de cima mudar de lugar.
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());

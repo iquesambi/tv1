@@ -31,6 +31,37 @@
   inset: 0;
 }
 
+/* Safari antigo (iOS 14 e anteriores) não entende `aspect-ratio`, e sem ela a
+   caixa da animação fica com altura ZERO — o SVG tem height:100% de um pai sem
+   altura, some da tela, e o texto já está escondido por baixo. Na prática é
+   uma headline em branco, que de fora parece animação que não toca.
+
+   O truque do padding resolve sem depender da propriedade nova: padding em
+   porcentagem é calculado sobre a LARGURA, então `padding-top: 100/razão %`
+   dá exatamente a mesma proporção. A razão vem por variável, do JSX, junto com
+   o aspect-ratio. */
+@supports not (aspect-ratio: 1 / 1) {
+  .home-headline--animada .home-headline__lottie {
+    height: 0;
+    padding-top: var(--home-headline-razao, 40%);
+  }
+}
+
+/* Um quadro por animação da fila, todos empilhados na mesma caixa: ficam
+   montados o tempo todo (é o que permite medir cada um antes de começar) e só
+   o da vez fica visível. A troca é seca, sem transição, porque cada animação
+   já termina com a própria saída — quando uma sai de cena a tela já está
+   vazia, e um crossfade aqui só atrasaria a entrada da seguinte. */
+.home-headline__quadro {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.home-headline__quadro--ativo {
+  opacity: 1;
+}
+
 .home-headline__lottie svg {
   display: block;
   width: 100%;

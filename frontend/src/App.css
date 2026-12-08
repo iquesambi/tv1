@@ -818,11 +818,8 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 /* ══════════════════════════════════════════════════════════════════════════
    HOME — LAYOUT NOVO (headline à esquerda, menu à direita)
    ──────────────────────────────────────────────────────────────────────────
-   TUDO aqui está escopado em `.home` de propósito. O mesmo componente (Menu)
-   e as mesmas classes .home__nav* / .home__submenu* são reaproveitados no
-   rodapé de TODAS as outras páginas (.footer-branco), onde o menu continua
-   gigante, em itálico e centralizado. Sem o escopo, mexer na home mexeria no
-   rodapé do site inteiro — é o risco principal desta mudança.
+   Esta dobra também é o rodapé de todas as outras páginas (Menu com
+   `footerHome`, classe .home--rodape): mexer aqui mexe nos dois.
    Os tamanhos de fonte do nav espelham navFontSizeFor(..., home=true) no
    Menu.jsx: se mudar um, mude o outro.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -934,7 +931,7 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
   text-align: right;
   line-height: 0.85;
   letter-spacing: -0.01em;
-  font-size: min(clamp(34px, 4.7vw, 100px), calc(46vh / var(--nav-count, 4) / 0.85));
+  font-size: min(clamp(30px, 3.8vw, 80px), calc(46vh / var(--nav-count, 4) / 0.85));
 }
 
 /* ── SUBMENU — acompanha o menu, encostado à direita ── */
@@ -975,7 +972,7 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 .home .home__nav-link--contato {
   font-style: normal;
   text-align: right;
-  font-size: min(clamp(34px, 4.7vw, 100px), calc(46vh / 3 / 0.85));
+  font-size: min(clamp(30px, 3.8vw, 80px), calc(46vh / 3 / 0.85));
 }
 
 /* entra da direita, já que o bloco agora está encostado nesse lado */
@@ -1019,29 +1016,20 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
     padding: 16px 20px;
   }
 
-  /* No mobile a primeira dobra não tem headline: é câmera e menu, como era
-     antes dela existir. A caixa larga que a headline (e a animação) pedem não
-     cabe aqui sem espremer os dois, e o conteúdo dela não se perde — ela é
-     uma assinatura de marca, não informação. A régua da página, os blocos de
-     marcas e o rodapé continuam logo abaixo, rolando. */
-  .home .home__hero {
+  /* A câmera sai da primeira dobra no mobile: ela vive dentro do hambúrguer
+     (ver o painel em Menu.jsx). Com câmera, headline e menu disputando a
+     mesma tela, os três ficavam espremidos e sobrava um vazio grande no
+     meio. Some só este wrap — o do desktop usa a mesma classe base. */
+  .home .home__camera-wrap--mobile {
     display: none;
   }
 
-  /* Câmera e menu voltam às alturas que tinham quando dividiam a dobra
-     sozinhos */
-  .home .home__camera--mobile {
-    top: 32%;
-  }
-
-  .home .home__camera--mobile img,
-  .home .home__camera--mobile video {
-    height: 112px;
-  }
-
-  /* 55% — precisa bater com navTopAnchor no Menu.jsx */
+  /* A headline abre a dobra e o menu fecha, os dois centrados no espaço que
+     sobrou da câmera (que foi pro hambúrguer). Os 66% precisam bater com o
+     navTopAnchor do Menu.jsx — se mudar um, mude o outro, senão os itens de
+     submenu calculam a posição errada e saem da tela. */
   .home .home__nav {
-    top: 55%;
+    top: 66%;
     left: 50%;
     right: auto;
     transform: translate(-50%, -50%);
@@ -1050,6 +1038,18 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 
   .home .home__nav-item {
     align-items: center;
+  }
+
+  /* A headline abre a dobra, acima do menu. `top` e não centro: a caixa dela
+     muda de altura quando a animação entra (ver HomeHeadline), e presa pelo
+     topo ela cresce pra baixo, no vão entre ela e o menu, em vez de subir por
+     cima do cabeçalho. */
+  .home__hero {
+    top: 32%;
+    left: 20px;
+    right: 20px;
+    width: auto;
+    transform: none;
   }
 
   .home .home__nav-link {
@@ -1092,5 +1092,73 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 
   .home .home__nav-link--contato {
     text-align: center;
+  }
+}
+
+/* ── A DOBRA COMO RODAPÉ ──────────────────
+   Sem logo; contato, redes e câmera descem pra base, no mesmo tamanho e na
+   mesma posição (à direita) que têm no topo da home, com a régua em cima. Os `top` do nav precisam bater com o navTopAnchor do Menu.jsx, e
+   a altura da barra com o barraRodape. */
+
+.home--rodape::after {
+  content: none;
+}
+
+/* Cobre o cabeçalho fixo da página (Pessoas, z-index 10), que senão deixaria o
+   logo por cima do rodapé */
+.home--rodape {
+  z-index: 11;
+}
+
+.home--rodape .home__top {
+  top: auto;
+  bottom: 0;
+  justify-content: flex-end;
+}
+
+.home--rodape .home__top::after {
+  top: 0;
+  bottom: auto;
+}
+
+.home--rodape .home__top-direita {
+  display: flex;
+}
+
+.home--rodape .home__hero,
+.home--rodape .home__nav {
+  top: 45%;
+}
+
+@media (max-width: 768px) {
+  /* Na home a barra é fixa na janela; aqui ela ficaria por cima da página */
+  .home--rodape .home__top {
+    position: absolute;
+    padding: 22px 20px;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .home--rodape .home__hero {
+    top: 20%;
+  }
+
+  .home--rodape .home__nav {
+    top: 56%;
+  }
+
+  .home--rodape .home__top-direita .home__camera-wrap {
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
+  }
+
+  .home--rodape .home__camera--desktop {
+    display: block;
+  }
+
+  .home--rodape .home__camera--desktop img,
+  .home--rodape .home__camera--desktop video {
+    height: 80px;
   }
 }

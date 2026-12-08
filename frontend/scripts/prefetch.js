@@ -84,7 +84,15 @@ async function main() {
   const __dirname = dirname(fileURLToPath(import.meta.url))
   const indexPath = join(__dirname, '../dist/index.html')
   let html = readFileSync(indexPath, 'utf-8')
-  html = html.replace('</head>', `${lines.join('\n')}\n</head>`)
+  // lastIndexOf, e não replace: o `replace` com string troca a PRIMEIRA
+  // ocorrência, e basta um `</head>` escrito dentro de um comentário do
+  // index.html pra injeção cair lá dentro — o resto do head vira comentário e
+  // some do site (foi o que aconteceu com a tag do Cookiebot). O fechamento
+  // que interessa é sempre o último.
+  const fim = html.lastIndexOf('</head>')
+  html = fim === -1
+    ? html
+    : html.slice(0, fim) + `${lines.join('\n')}\n` + html.slice(fim)
   writeFileSync(indexPath, html)
 
   console.log(`✅  Injetado: ${imageUrls.size} preloads de imagem + dados da home\n`)

@@ -91,20 +91,6 @@ a.clientes-grid-item:hover {
     flex-direction: column;
   }
 
-  .clientes-grid-page .page-header {
-    display: flex;
-    align-items: center;
-    padding: 16px 20px;
-  }
-
-  .clientes-grid-page .page-header__logo img {
-    height: 28px;
-  }
-
-  .clientes-grid-page .page-header__titulo {
-    display: none;
-  }
-
   .clientes-grid-main {
     position: static;
     transform: none;

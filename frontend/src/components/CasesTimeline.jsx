@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { useGoTo } from '../transition.jsx'
 import MobileMenu from '../components/MobileMenu.jsx'
 import { fetchMenuData } from './Menu.jsx'
 import { textoDaMarca } from '../utils/marcas.js'
-import { semViuvas } from '../utils/texto.js'
+import { markdownParaHtml } from '../utils/texto.js'
 import '../pages/ClientePage.css'
 import './CasesTimeline.css'
 
@@ -40,7 +40,7 @@ const capaUrl = (obj) => {
 const MARCA_PADRAO_DA_ESPECIALIDADE = {
   'live-marketing': 'tv1-live',
   'conteudo':       'curious',
-  'advertising':    null,
+  'advertising':    'curious',
   'incentivos':     'atlas-one',
   'tecnologia':     'x-lab',
   'retail-media':   'fire',
@@ -71,6 +71,21 @@ const medidasLogo = (marca) => ({
 })
 
 const ALTURAS = [460, 340, 400, 310, 380]
+
+// Giro 3D dos cards enquanto o carrossel anda. Girado, o lado do card que vem
+// pra frente cresce na perspectiva, e o viewport não corta na vertical (de
+// propósito, pro giro aparecer inteiro; ver clip-path em ClientePage.css). Sem
+// proteção, a foto alta subia por cima do logo e da descrição da marca, e
+// descia sobre a régua. Por isso ela encolhe só enquanto gira, o bastante pra
+// borda da frente caber na faixa; parada, volta ao tamanho cheio. Quem já tem
+// folga gira sem encolher.
+const GIRO_MAX = 60
+const PERSPECTIVA = 700
+const escalaNoGiro = (graus, largura, altura, faixa) => {
+  const limite = Math.max(faixa, altura) // quem já passa da faixa parado só não cresce
+  const avanco = (largura / 2) * Math.sin(Math.abs(graus) * Math.PI / 180)
+  return Math.min(1, (limite * PERSPECTIVA) / (altura * PERSPECTIVA + limite * avanco))
+}
 const alturaParaIdx = (idx) => ALTURAS[idx % ALTURAS.length]
 
 // Quando o CMS não preenche ancora_id, deriva um a partir do título — sem
@@ -283,7 +298,9 @@ function gruposDeLabels(entradas) {
 }
 
 /* ── Card ── */
-function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHeight = null, navState = null, carregarImagem = true }) {
+// memo: trocar a marca do topo (ou liberar mais fotos) redesenhava os 180 cards
+// no meio da rolagem, e a timeline engasgava.
+const CaseCard = memo(function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHeight = null, navState = null, carregarImagem = true }) {
   const goTo = useGoTo()
 
   const cardStyle = proporcaoNatural
@@ -333,7 +350,7 @@ function CaseCard({ entrada, idx, carousel, proporcaoNatural = false, maxImageHe
       </div>
     </div>
   )
-}
+})
 
 /* ── Timeline bar ── */
 function TimelineBar({ labels, xRef, tiltDeltaRef, timelineTrackRef, usaCarrossel, onLabelClick, arrowRef, onArrowClick, eras, erasTrackRef }) {
@@ -687,7 +704,14 @@ export default function CasesTimeline({
     const track     = usaCarrossel ? trackRef.current : viewportRef.current
     if (!container || !track) return
 
-    const oneSet = usaCarrossel ? track.scrollWidth / 3 : 0
+    // Uma volta do loop: distância entre um card e a cópia dele. scrollWidth / 3
+    // não serve, porque falta o último espaço entre cards e o giro muda o valor
+    // no meio do movimento; a timeline dava um pulo ao recomeçar.
+    const medirVolta = () => {
+      const [a, b] = [track.children[0], track.children[n]]
+      return a && b ? b.offsetLeft - a.offsetLeft : track.scrollWidth / 3
+    }
+    const oneSet = usaCarrossel ? medirVolta() : 0
     xRef.current.x   = usaCarrossel ? -oneSet : 0
     xTargetRef.current = null
     tiltDeltaRef.current = 0
@@ -875,7 +899,7 @@ export default function CasesTimeline({
         // Recalcula oneSet do estado atual do DOM — pode ter mudado depois que
         // imagens/fontes carregaram. Sem isso, posicionamento usa valor antigo
         // e os labels viram um amontoado em cima do "1997".
-        const currentOneSet = track.scrollWidth / 3
+        const currentOneSet = medirVolta()
         oneSetRef.current = currentOneSet
         const sets = timelineTrackRef.current.querySelectorAll('.timeline__labels-set')
         sets.forEach(s => { s.style.width = `${currentOneSet}px` })
@@ -971,6 +995,7 @@ export default function CasesTimeline({
     }
 
     let frameCount = 0
+    let giroAplicado = null
     const tick = () => {
       // A cada ~12 frames (uns 200ms) — não precisa checar toda hora,
       // arrastar/animar não move o suficiente pra mudar a janela frame a frame.
@@ -988,9 +1013,16 @@ export default function CasesTimeline({
           tiltDeltaRef.current = Math.max(-30, Math.min(30, -move * 4))
         }
       }
-      const targetTilt = Math.max(-60, Math.min(60, tiltDeltaRef.current * 0.55))
+      const targetTilt = Math.max(-GIRO_MAX, Math.min(GIRO_MAX, tiltDeltaRef.current * 0.55))
       tilt += (targetTilt - tilt) * 0.08
       tiltDeltaRef.current *= 0.91
+
+      // Todas as medidas ANTES de qualquer escrita: intercalar as duas obriga
+      // o navegador a recalcular a página uma vez por card, a cada quadro.
+      const vw = container.clientWidth
+      const faixa = container.clientHeight
+      const medidas = cards.map(card => [card.offsetLeft, card.offsetWidth, card.offsetHeight])
+
       if (usaCarrossel) {
         const os = oneSetRef.current
         if (xRef.current.x < -2 * os) xRef.current.x += os
@@ -999,12 +1031,15 @@ export default function CasesTimeline({
         if (timelineTrackRef.current) timelineTrackRef.current.style.transform = `translateX(${xRef.current.x}px)`
         if (erasTrackRef.current) erasTrackRef.current.style.transform = `translateX(${xRef.current.x}px)`
       }
-      const vw = container.clientWidth
-      cards.forEach(card => {
-        card.style.transform = `perspective(700px) rotateY(${tilt}deg)`
+      // Parado, o giro não muda: não há o que reescrever nos cards
+      const giro = `perspective(${PERSPECTIVA}px) rotateY(${tilt.toFixed(3)}deg)`
+      const girou = giro !== giroAplicado
+      giroAplicado = giro
+      cards.forEach((card, i) => {
+        if (girou) card.style.transform = `${giro} scale(${escalaNoGiro(tilt, medidas[i][1], medidas[i][2], faixa).toFixed(4)})`
         // Marca cards 100% visíveis no viewport
-        const left  = card.offsetLeft + xRef.current.x
-        const right = left + card.offsetWidth
+        const left  = medidas[i][0] + xRef.current.x
+        const right = left + medidas[i][1]
         const visivel = left >= -1 && right <= vw + 1
         card.classList.toggle('cliente-card--visivel', visivel)
       })
@@ -1015,12 +1050,12 @@ export default function CasesTimeline({
         const fsc    = firstSetCardsRef.current
         const oneSet = oneSetRef.current
         let hasRight = false
-        fsc.forEach((card, idx) => {
+        fsc.forEach((_, idx) => {
           // Normaliza (mod oneSet) pra achar a cópia certa do card num
           // carrossel em loop infinito — "+oneSet" cru só valia perto da
           // posição inicial de x.
-          const left  = ((card.offsetLeft + xRef.current.x) % oneSet + oneSet) % oneSet
-          const right = left + card.offsetWidth
+          const left  = ((medidas[idx][0] + xRef.current.x) % oneSet + oneSet) % oneSet
+          const right = left + medidas[idx][1]
           if (left >= -1 && right <= vw + 1) seenLabelsRef.current.add(idx)
           if (right > vw + 10) hasRight = true
         })
@@ -1060,20 +1095,21 @@ export default function CasesTimeline({
 
   const triplicadas = usaCarrossel
     ? [
-        ...entradas.map((e, i) => ({ ...e, _key: `a-${e.id}`, _idx: i })),
-        ...entradas.map((e, i) => ({ ...e, _key: `b-${e.id}`, _idx: i })),
-        ...entradas.map((e, i) => ({ ...e, _key: `c-${e.id}`, _idx: i })),
+        ...entradas.map((e, i) => ({ entrada: e, _key: `a-${e.id}`, _idx: i })),
+        ...entradas.map((e, i) => ({ entrada: e, _key: `b-${e.id}`, _idx: i })),
+        ...entradas.map((e, i) => ({ entrada: e, _key: `c-${e.id}`, _idx: i })),
       ]
-    : entradas.map((e, i) => ({ ...e, _key: e.id, _idx: i }))
+    : entradas.map((e, i) => ({ entrada: e, _key: e.id, _idx: i }))
 
   // Marca da seção na tela: o logo troca o do site e a descrição aparece ao
   // lado. Enquanto as marcas não chegaram (ou a especialidade não tem marca),
   // os dois caem no comportamento de antes: logo tv1, sem descrição.
   const marcaAtiva = marcaDaEspecialidade(espAtiva, marcasPorEspecialidade, agencias)
-  // semViuvas: nem palavra curta no fim da linha, nem palavra sozinha na
-  // última — o balance do CSS equilibra o tamanho das linhas, mas não impede
-  // nem uma coisa nem outra.
-  const textoMarca = marcaAtiva ? semViuvas(textoDaMarca(marcaAtiva).texto) : ''
+  // O texto da marca é rich text no CMS (Markdown) — aqui ele chega já em HTML.
+  // O markdownParaHtml cuida também do semViuvas: nem palavra curta no fim da
+  // linha, nem palavra sozinha na última (o balance do CSS equilibra o tamanho
+  // das linhas, mas não impede nem uma coisa nem outra).
+  const textoMarca = marcaAtiva ? markdownParaHtml(textoDaMarca(marcaAtiva).texto) : ''
 
   const rootClass = [
     'cases-timeline',
@@ -1093,7 +1129,7 @@ export default function CasesTimeline({
         </div>
       )}
       {contexto === 'pagina' && tipoResolvido !== 'quarentaAnos' && (
-        <div className="cases-timeline__header cases-timeline__header--pagina">
+        <div className={`cases-timeline__header cases-timeline__header--pagina${tipoResolvido === 'unified' ? ' cases-timeline__header--marcas' : ''}`}>
           {/* Logo da marca responsável pela especialidade que está na tela,
               caindo no logo do site quando ela não tem marca (ou é a própria
               tv1). O clique continua levando pra home nos dois casos — no
@@ -1117,7 +1153,11 @@ export default function CasesTimeline({
 
           {/* A descrição da marca, do outro lado do topo */}
           {textoMarca && (
-            <p key={marcaAtiva?.slug} className="cases-timeline__marca-texto">{textoMarca}</p>
+            <div
+              key={marcaAtiva?.slug}
+              className="cases-timeline__marca-texto"
+              dangerouslySetInnerHTML={{ __html: textoMarca }}
+            />
           )}
 
           <MobileMenu logo={logo?.logo} logoFiltro="brightness(0)" />
@@ -1128,12 +1168,12 @@ export default function CasesTimeline({
       {usaCarrossel ? (
         <div className="cliente-viewport" ref={viewportRef}>
           <div className="cliente-track" ref={trackRef}>
-            {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} navState={navState} carregarImagem={loadedIndicesRef.current.has(e._idx)} />)}
+            {triplicadas.map(e => <CaseCard key={e._key} entrada={e.entrada} idx={e._idx} carousel proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} navState={navState} carregarImagem={loadedIndicesRef.current.has(e._idx)} />)}
           </div>
         </div>
       ) : (
         <div className={`cliente-static cliente-static--${n}`} ref={viewportRef}>
-          {triplicadas.map(e => <CaseCard key={e._key} entrada={e} idx={e._idx} carousel={false} proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} navState={navState} />)}
+          {triplicadas.map(e => <CaseCard key={e._key} entrada={e.entrada} idx={e._idx} carousel={false} proporcaoNatural={proporcaoNatural} maxImageHeight={vpHeight} navState={navState} />)}
         </div>
       )}
 

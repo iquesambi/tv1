@@ -16,17 +16,24 @@ import './Menu.css'
 // produção. Assim que o CMS tiver conteúdo, ele manda — ver uso lá embaixo.
 //
 // Importante: o texto aqui tem que dizer EXATAMENTE o que a animação escreve,
-// porque ele é o fallback dela (sem o .json, enquanto ele carrega e para quem
-// pediu prefers-reduced-motion).
+// porque ele é o fallback dela — enquanto o .json carrega, e se ele falhar.
 // `|` quebra a linha (mesma convenção dos labels do menu)
-const HOME_TITULO   = 'Content driven,'
-const HOME_DESTAQUE = 'Tech Inspired'
+const HOME_TITULO   = 'Marketing|para a era da'
+const HOME_DESTAQUE = 'experiência.'
 
-// A animação da headline mora no Strapi (Navegação → home_animacao), mas vem
-// versionada aqui como padrão: assim a home já sobe animada sem depender de
-// alguém subir o arquivo no CMS. Se o campo do Strapi estiver preenchido, ele
-// ganha — é o caminho pra trocar a animação sem deploy.
-const HOME_ANIMACAO_PADRAO = '/home-headline.json'
+// As animações da headline moram no Strapi (Navegação → home_animacao, que
+// aceita vários arquivos), mas vêm versionadas aqui como padrão: assim a home
+// já sobe animada sem depender de alguém subir os arquivos no CMS. Se o campo
+// do Strapi estiver preenchido, ele ganha — é o caminho pra trocar a animação
+// sem deploy.
+//
+// A ordem é a da fila: a headline toca uma de cada vez, inteira, e volta pro
+// começo (ver components/HomeHeadline.jsx). A primeira é a que o texto de
+// fallback acima descreve, então trocar a ordem aqui pede trocar o texto lá.
+const HOME_ANIMACAO_PADRAO = [
+  '/home-headline-mkt.json',      // "Marketing para a era da experiência."
+  '/home-headline-content.json',  // "Content driven, / Tech Inspired"
+]
 
 // Câmera: fica PARADA na posição de repouso e só anima no hover — vai até END
 // e segura enquanto o mouse estiver sobre ela, voltando ao repouso na saída.
@@ -186,6 +193,14 @@ function CameraVideo() {
 const STRAPI = 'https://tv1-53ev.onrender.com'
 const api = (path) => axios.get(`${STRAPI}/api/${path}`).then(r => r.data.data).catch(() => null)
 const mediaUrl = (obj) => !obj?.url ? null : obj.url.startsWith("http") ? obj.url : `${STRAPI}${obj.url}`
+
+// O campo da animação da headline é múltiplo, mas o Strapi devolve um objeto só
+// quando tem um arquivo — e era assim que o campo nascia. Normaliza as duas
+// formas numa lista (null quando está vazio, pra cair no padrão versionado).
+const animacoesHome = (campo) => {
+  const urls = (Array.isArray(campo) ? campo : [campo]).map(mediaUrl).filter(Boolean)
+  return urls.length ? urls : null
+}
 const externalUrl = (url) => {
   if (!url) return '#'
   if (url.startsWith('/')) return url
@@ -241,11 +256,16 @@ const WIN_PAD  = 48
 function navFontSizeFor(vw, vh, N, home = false) {
   if (home) {
     if (vw <= 768) return Math.min(Math.max(28, 0.088 * vw), 44)
-    // O teto era 76px e travava o menu a partir de ~1600px de largura: a
-    // headline continuava crescendo com a tela e o menu não, quebrando a
-    // proporção entre os dois que a arte pede (o menu é ~4,7% da largura).
+    // O menu é o segundo elemento da dobra, não o primeiro: quem tem que pesar
+    // ali é a headline. Com 4,7% da largura as quatro linhas formavam um bloco
+    // do tamanho dela (em 1440: 68px de corpo, 438x230 de mancha) e a leitura
+    // começava pela direita. Com 3,8% o bloco cai pra ~55px e fica claramente
+    // abaixo da headline, que é a ordem que a arte pede.
+    //
+    // O teto continua alto de propósito: ele só existe pra telas muito largas,
+    // onde a headline também para de crescer.
     return Math.min(
-      Math.min(Math.max(34, 0.047 * vw), 100),
+      Math.min(Math.max(30, 0.038 * vw), 80),
       (0.46 * vh) / Math.max(N, 1) / 0.85
     )
   }
@@ -339,6 +359,9 @@ function AgenciaLogos({ agencias, className, goTo }) {
   )
 }
 
+// `isHome` é o desenho da primeira dobra da home. `footerHome` usa esse mesmo
+// desenho como rodapé das outras páginas: sem logo nem hambúrguer, com contato,
+// redes e câmera numa barra embaixo (ver .home--rodape no App.css).
 export default function Menu({ isHome = false, variant = 'claro', semMarcas = false, footerHome = false }) {
   const escuro = !isHome && variant === 'escuro'
   const p = isHome ? 'home' : 'footer-branco'
@@ -393,7 +416,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
   // useLocation só funciona se houver Router acima — na home há, no footer também (dentro do Router)
   const location = useLocation()
-  const contatoAberto = isHome ? location.pathname.startsWith('/contato') : false
+  const contatoAberto = isHome && !footerHome ? location.pathname.startsWith('/contato') : false
 
   const goTo        = useGoTo()
   const startCamera = useStartCamera()
@@ -410,6 +433,18 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   const lastNavTime     = useRef(0)
 
   const links = nav?.links ?? []
+
+  // No rodapé, a animação da headline só é baixada quando a pessoa está a uma
+  // tela de distância dele.
+  const [headlinePerto, setHeadlinePerto] = useState(!footerHome)
+  useEffect(() => {
+    if (headlinePerto || !rootRef.current) return
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) setHeadlinePerto(true)
+    }, { rootMargin: '100% 0px' })
+    io.observe(rootRef.current)
+    return () => io.disconnect()
+  }, [headlinePerto])
 
   // Sublinks dinâmicos
   const getSublinks = (link) => link.sublinks ?? []
@@ -434,7 +469,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
       setQA(d.quarentaAnos)
     })
 
-    if (isHome) {
+    if (isHome && !footerHome) {
       // Pré-carrega imagens salvas da visita anterior
       try {
         const saved = JSON.parse(localStorage.getItem('tv1-home-imgs') ?? '[]')
@@ -447,7 +482,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
   // Fallback: garante que o preloader nunca trava se alguma API falhar
   useEffect(() => {
-    if (!isHome) return
+    if (!isHome || footerHome) return
     const t = setTimeout(() => setPronto(true), 7000)
     return () => clearTimeout(t)
   }, [])
@@ -460,7 +495,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // de loading por mais um round-trip inteiro à toa.
   const preloadIniciadoRef = useRef(false)
   useEffect(() => {
-    if (!isHome) return
+    if (!isHome || footerHome) return
     if (!logo || !agencias || !redes || !nav) return
     if (preloadIniciadoRef.current) return
     preloadIniciadoRef.current = true
@@ -502,7 +537,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
         lastScrollY.current = window.scrollY
         return
       }
-      if (isHome) {
+      if (isHome && !footerHome) {
         // Home: fecha em qualquer scroll
         if (aberto !== null) { setAberto(null); setHoveredSub(null) }
       } else {
@@ -642,7 +677,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
   const isMobile = () => window.innerWidth <= 768
 
-  // No rodapé (!isHome), o submenu assume que a página já está scrollada até
+  // No rodapé, o submenu assume que a página já está scrollada até
   // o fim — abrir com a página no meio causa o overlay sobrepondo o conteúdo
   // acima do rodapé. Garante o scroll completo antes de abrir.
   const abrirSubmenu = (i) => {
@@ -652,7 +687,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     // pra cima e a lista fica órfã no meio da tela. Por isso cada contexto
     // leva a página até o ponto em que eles coincidem — a home volta ao topo,
     // o rodapé desce até o fim.
-    const alvo = isHome ? 0 : document.body.scrollHeight
+    const alvo = isHome && !footerHome ? 0 : document.body.scrollHeight
     if (Math.round(window.scrollY) !== Math.round(alvo)) {
       // marca o scroll como nosso: na home qualquer rolagem fecha o submenu,
       // e sem isso ele fecharia no mesmo instante em que abre
@@ -818,11 +853,13 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // Centro y natural do item i (.home__nav está com top 47% no desktop,
   // mas 55% no breakpoint mobile — precisa bater com o CSS exatamente,
   // senão os itens "abaixo" calculam a posição errada e saem da tela).
-  // No mobile a home não tem headline (ver .home .home__hero no breakpoint):
-  // a dobra é câmera e menu, e o menu fica onde sempre esteve, nos 55%. No
-  // desktop a home usa 55% também (e não os 47% do rodapé): com o bloco em 47%
-  // sobrava um vazio grande embaixo da dobra e tudo ficava empurrado pro topo.
-  const navTopAnchor = vw <= 768 ? 0.55 : (isHome ? 0.55 : 0.47)
+  // Na home mobile o menu fica em 66%: ele fecha a dobra, abaixo da headline,
+  // e a câmera saiu dali pro hambúrguer (ver .home .home__nav no mobile).
+  // desktop a home usa 55% (e não os 47% do rodapé): com o bloco em 47% sobrava
+  // um vazio grande embaixo da dobra e tudo ficava empurrado pro topo.
+  const navTopAnchor = vw <= 768
+    ? (footerHome ? 0.56 : isHome ? 0.66 : 0.55)
+    : (footerHome ? 0.45 : isHome ? 0.55 : 0.47)
   const naturalCenter = (i) => vh * navTopAnchor + (i - (N - 1) / 2) * itemH
 
   // Quando um menu é aberto, os outros itens saem de cena: o de cima mais
@@ -857,7 +894,12 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
       ? SUBMENU_VISIBLE * subItemH + (vw <= 768 ? 28 : WIN_PAD) * 2
       : sublinksAtivos.length * subItemH
   const alturaBloco    = itemH + (alturaSublinks > 0 ? folgaSubmenu + alturaSublinks : 0)
-  const ativoTop = isHome
+  // No rodapé o topo está livre, mas a barra de baixo não pode ser coberta: o
+  // bloco se centraliza no espaço acima dela.
+  const barraRodape = 124
+  const ativoTop = footerHome
+    ? Math.max(aberto > 0 ? itemH / 2 + 10 : 24, Math.round((vh - barraRodape - alturaBloco) / 2))
+    : isHome
     ? Math.max(safeTopNav, Math.round(vh / 2 - alturaBloco / 2))
     : (aberto > 0 ? itemH / 2 + 10 : safeTopNav)
 
@@ -866,7 +908,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     const activeTarget = ativoTop + itemH / 2
     // Primeiro item abaixo: centro na borda inferior do viewport (simétrico ao acima que fica em y=0)
     // → metade superior visível, metade inferior cortada pelo overflow:hidden
-    const bottomStart  = vh
+    // No rodapé ali fica a barra, então eles saem da tela por completo
+    const bottomStart  = footerHome ? vh + itemH : vh
     if (i === aberto) {
       return { transform: `translateY(${activeTarget - naturalCenter(i)}px)` }
     }
@@ -936,7 +979,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
         <div
           ref={rootRef}
-          className={`home${pronto ? ' home--pronto' : ''}`}
+          className={`home${pronto ? ' home--pronto' : ''}${footerHome ? ' home--rodape' : ''}`}
           onClick={aberto !== null ? () => { setAberto(null); setHoveredSub(null) } : undefined}
         >
 
@@ -969,6 +1012,28 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
                   Outros assuntos
                 </button>
               </nav>
+              {/* A câmera dos 40 anos mora aqui no mobile, e não na primeira
+                  dobra: lá ela dividia a tela com a headline e o menu e os
+                  três ficavam espremidos. O estilo já existia (ver
+                  .home__menu-mobile__camera no App.css), de uma versão em que
+                  ela ficava no menu — agora volta pro lugar. */}
+              {quarentaAnos?.ativo && (
+                <button
+                  className="home__menu-mobile__camera"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    // O retângulo é lido ANTES de fechar o painel: é dele que
+                    // a transição parte, e com o menu já fechado a medida
+                    // viria de um elemento fora da tela.
+                    const origem = e.currentTarget.getBoundingClientRect()
+                    setMenuMobile(false)
+                    startCamera(origem)
+                  }}
+                  aria-label="40 Anos TV1"
+                >
+                  <CameraVideo />
+                </button>
+              )}
               <div className="home__menu-mobile__redes">
                 {redes?.redes?.map((rede, i) => (
                   <a key={i} href={externalUrl(rede.url)} target="_blank" rel="noreferrer">
@@ -981,19 +1046,21 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
           {/* Topo */}
           <header className="home__top">
-            <div
-              className="home__logo"
-              onClick={e => {
-                e.stopPropagation()
-                // Logo da home: fecha todos os menus abertos
-                setAberto(null)
-                setMenuMobile(false)
-                if (contatoAberto) goTo('/')
-              }}
-              style={{ cursor: 'pointer' }}
-            >
-              {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
-            </div>
+            {!footerHome && (
+              <div
+                className="home__logo"
+                onClick={e => {
+                  e.stopPropagation()
+                  // Logo da home: fecha todos os menus abertos
+                  setAberto(null)
+                  setMenuMobile(false)
+                  if (contatoAberto) goTo('/')
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
+              </div>
+            )}
             {/* Lado direito do topo (só desktop): contato, redes e câmera.
                 No mobile esses três já vivem no menu do hambúrguer, então o
                 bloco inteiro some — ver .home__top-direita no CSS. */}
@@ -1026,13 +1093,18 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
               </div>
             </div>
             {/* hamburguer — visível só no mobile */}
-            <button className="home__hamburger" onClick={(e) => { e.stopPropagation(); setMenuMobile(true) }} aria-label="Menu">
-              <span /><span /><span />
-            </button>
+            {!footerHome && (
+              <button className="home__hamburger" onClick={(e) => { e.stopPropagation(); setMenuMobile(true) }} aria-label="Menu">
+                <span /><span /><span />
+              </button>
+            )}
           </header>
 
-          {/* câmera mobile — centralizada abaixo do header */}
-          <div className={`home__camera-wrap${(menuMobile || aberto !== null || cameraAtiva) ? ' home__camera-wrap--oculta' : ''}`}>
+          {/* Câmera da primeira dobra. No mobile ela não aparece aqui — vive
+              dentro do hambúrguer (ver acima); o modificador --mobile existe
+              pra esconder ESTE wrap sem tocar no do desktop, que usa a mesma
+              classe base. */}
+          <div className={`home__camera-wrap home__camera-wrap--mobile${(menuMobile || aberto !== null || cameraAtiva) ? ' home__camera-wrap--oculta' : ''}`}>
             <button
               className="home__camera home__camera--mobile"
               onClick={(e) => { e.stopPropagation(); if (quarentaAnos?.ativo) startCamera(e.currentTarget.getBoundingClientRect()) }}
@@ -1055,7 +1127,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
             onClick={e => e.stopPropagation()}
           >
             <HomeHeadline
-              src={mediaUrl(nav?.home_animacao) ?? HOME_ANIMACAO_PADRAO}
+              src={headlinePerto ? (animacoesHome(nav?.home_animacao) ?? HOME_ANIMACAO_PADRAO) : null}
+              tag={footerHome ? 'p' : 'h1'}
               titulo={nav?.home_titulo ?? HOME_TITULO}
               destaque={nav?.home_titulo_destaque ?? HOME_DESTAQUE}
             />

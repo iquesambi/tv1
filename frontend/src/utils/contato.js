@@ -12,10 +12,14 @@
  * da home.
  */
 
+// Os três destinos são os mesmos de sempre; o que mudou foram os rótulos, que
+// agora separam o que estava junto: "Contato e Novos Negócios" virou duas
+// entradas, e o antigo "Outros Assuntos" é o "Contato" genérico (a página
+// continua sendo a de outros assuntos).
 const CONTATO_PADRAO = [
-  { label: 'Contato e Novos Negócios', url: '/contato/seja-cliente' },
-  { label: 'Trabalhe com a Gente',     url: '/contato/trabalhe-conosco/formulario' },
-  { label: 'Outros Assuntos',          url: '/contato/outros-assuntos' },
+  { label: 'Contato',             url: '/contato/outros-assuntos' },
+  { label: 'Novos Negócios',      url: '/contato/seja-cliente' },
+  { label: 'Trabalhe com a Gente', url: '/contato/trabalhe-conosco/formulario' },
 ]
 
 export function getContatoLinks(nav) {

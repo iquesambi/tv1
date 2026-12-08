@@ -36,6 +36,20 @@
 
 @media (max-width: 768px) {
   .page-header {
+    padding: 16px 20px;
+  }
+
+  .page-header__logo img {
+    height: 28px;
+  }
+
+  .page-header__titulo {
     display: none;
+  }
+
+  /* Cabeçalho fixo: com o menu aberto ele passa na frente do rodapé. Classe
+     repetida pra vencer o z-index que cada página define. */
+  .page-header.page-header:has(.mobile-menu__overlay--aberto) {
+    z-index: 20;
   }
 }

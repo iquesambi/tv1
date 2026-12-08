@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import axios from 'axios'
 import { useGoTo } from '../transition.jsx'
 import Menu from '../components/Menu.jsx'
@@ -17,7 +17,6 @@ export default function OutrosAssuntosPage() {
   const [form, setForm] = useState({ nome: '', email: '', assunto: '', mensagem: '' })
   const [enviado, setEnviado] = useState(false)
   const [enviando, setEnviando] = useState(false)
-  const footerRef = useRef(null)
   const goTo = useGoTo()
 
   const pronto = logo !== null && textos !== null
@@ -55,7 +54,7 @@ export default function OutrosAssuntosPage() {
 
       {/* Header */}
       <header className="outros-header">
-        <button className="outros-logo" onClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })} aria-label="Home">
+        <button className="outros-logo" onClick={() => goTo('/')} aria-label="Home">
           {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
         </button>
       </header>
@@ -137,7 +136,7 @@ export default function OutrosAssuntosPage() {
 
       </main>
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )
