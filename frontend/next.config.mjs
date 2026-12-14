@@ -15,6 +15,9 @@ export default {
     return [
       // A antiga página de vagas foi removida; links antigos caem no formulário.
       { source: '/contato/trabalhe-conosco', destination: '/contato/trabalhe-conosco/formulario', permanent: false },
+      // O painel do Strapi mora no subdomínio (projeto tv1-strapi na Vercel).
+      { source: '/admin', destination: 'https://cms.tv1.com.br/admin', permanent: false },
+      { source: '/admin/:caminho*', destination: 'https://cms.tv1.com.br/admin/:caminho*', permanent: false },
     ]
   },
 
