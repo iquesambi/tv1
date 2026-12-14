@@ -14,6 +14,8 @@ const ORIGENS = [
 
 // Canais de preview do Firebase deste projeto — ver a nota no CORS abaixo.
 const PREVIEW_FIREBASE = /^https:\/\/tv1-site--[a-z0-9-]+\.web\.app$/;
+// Front Next na Vercel do cliente (time tv-1): endereço de produção e previews
+const FRONT_VERCEL = /^https:\/\/tv1-site-(chi|[a-z0-9]+-tv-1)\.vercel\.app$/;
 
 const config: Core.Config.Middlewares = [
   'strapi::logger',
@@ -49,7 +51,7 @@ const config: Core.Config.Middlewares = [
       // canal DESTE site é aceito, e só dele.
       origin: (ctx: any) => {
         const origem = ctx?.request?.header?.origin ?? '';
-        return PREVIEW_FIREBASE.test(origem) ? [...ORIGENS, origem] : ORIGENS;
+        return PREVIEW_FIREBASE.test(origem) || FRONT_VERCEL.test(origem) ? [...ORIGENS, origem] : ORIGENS;
       },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       headers: '*',
