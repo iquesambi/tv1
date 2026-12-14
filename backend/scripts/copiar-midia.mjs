@@ -19,9 +19,11 @@ fs.mkdirSync('.tmp', { recursive: true });
 const copiados = fs.existsSync(ANOTADO) ? JSON.parse(fs.readFileSync(ANOTADO, 'utf8')) : {};
 const noCloudinary = (url) => url?.includes('res.cloudinary.com');
 
-const db = new pg.Client({ connectionString: banco });
-await db.connect();
-const { rows: arquivos } = await db.query('select id, url, preview_url, formats from files order by id');
+// O Neon derruba conexão parada: lê, fecha, e abre outra depois da cópia
+const leitura = new pg.Client({ connectionString: banco });
+await leitura.connect();
+const { rows: arquivos } = await leitura.query('select id, url, preview_url, formats from files order by id');
+await leitura.end();
 
 const urls = [...new Set(arquivos
   .flatMap((a) => [a.url, a.preview_url, ...Object.values(a.formats ?? {}).map((f) => f?.url)])
@@ -54,6 +56,8 @@ async function trabalhar() {
 await Promise.all(Array.from({ length: 6 }, trabalhar));
 
 const trocar = (url) => copiados[url] ?? url;
+const db = new pg.Client({ connectionString: banco });
+await db.connect();
 await db.query('begin');
 for (const a of arquivos) {
   const novaUrl = trocar(a.url);
