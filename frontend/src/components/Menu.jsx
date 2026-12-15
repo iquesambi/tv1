@@ -318,6 +318,9 @@ function AgenciaLogos({ agencias, className, goTo }) {
   )
 }
 
+// `isHome` é o desenho da primeira dobra da home. `footerHome` usa esse mesmo
+// desenho como rodapé das outras páginas: sem logo nem hambúrguer, com contato,
+// redes e câmera numa barra embaixo (ver .home--rodape no App.css).
 export default function Menu({ isHome = false, variant = 'claro', semMarcas = false, footerHome = false }) {
   const escuro = !isHome && variant === 'escuro'
   const p = isHome ? 'home' : 'footer-branco'
@@ -362,7 +365,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   }, [])
 
   const pathname = usePathname()
-  const contatoAberto = isHome ? pathname.startsWith('/contato') : false
+  const contatoAberto = isHome && !footerHome ? pathname.startsWith('/contato') : false
 
   const goTo        = useGoTo()
   const startCamera = useStartCamera()
@@ -380,6 +383,18 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
   const links = nav?.links ?? []
 
+  // No rodapé, a animação da headline só é baixada quando a pessoa está a uma
+  // tela de distância dele.
+  const [headlinePerto, setHeadlinePerto] = useState(!footerHome)
+  useEffect(() => {
+    if (headlinePerto || !rootRef.current) return
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) setHeadlinePerto(true)
+    }, { rootMargin: '100% 0px' })
+    io.observe(rootRef.current)
+    return () => io.disconnect()
+  }, [headlinePerto])
+
   // Sublinks dinâmicos
   const getSublinks = (link) => link.sublinks ?? []
 
@@ -396,14 +411,14 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
   // Fallback: garante que o preloader nunca trava se alguma API falhar
   useEffect(() => {
-    if (!isHome) return
+    if (!isHome || footerHome) return
     const t = setTimeout(() => setPronto(true), 7000)
     return () => clearTimeout(t)
   }, [])
 
   // Preloader (home only)
   useEffect(() => {
-    if (!isHome) return
+    if (!isHome || footerHome) return
 
     const urls = [
       mediaUrl(logo?.logo),
@@ -442,7 +457,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
         lastScrollY.current = window.scrollY
         return
       }
-      if (isHome) {
+      if (isHome && !footerHome) {
         // Home: fecha em qualquer scroll
         if (aberto !== null) { setAberto(null); setHoveredSub(null) }
       } else {
@@ -582,7 +597,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
   const isMobile = () => window.innerWidth <= 768
 
-  // No rodapé (!isHome), o submenu assume que a página já está scrollada até
+  // No rodapé, o submenu assume que a página já está scrollada até
   // o fim — abrir com a página no meio causa o overlay sobrepondo o conteúdo
   // acima do rodapé. Garante o scroll completo antes de abrir.
   const abrirSubmenu = (i) => {
@@ -592,7 +607,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     // pra cima e a lista fica órfã no meio da tela. Por isso cada contexto
     // leva a página até o ponto em que eles coincidem — a home volta ao topo,
     // o rodapé desce até o fim.
-    const alvo = isHome ? 0 : document.body.scrollHeight
+    const alvo = isHome && !footerHome ? 0 : document.body.scrollHeight
     if (Math.round(window.scrollY) !== Math.round(alvo)) {
       // marca o scroll como nosso: na home qualquer rolagem fecha o submenu,
       // e sem isso ele fecharia no mesmo instante em que abre
@@ -761,8 +776,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
   // desktop a home usa 55% (e não os 47% do rodapé): com o bloco em 47% sobrava
   // um vazio grande embaixo da dobra e tudo ficava empurrado pro topo.
   const navTopAnchor = vw <= 768
-    ? (isHome ? 0.66 : 0.55)
-    : (isHome ? 0.55 : 0.47)
+    ? (footerHome ? 0.56 : isHome ? 0.66 : 0.55)
+    : (footerHome ? 0.45 : isHome ? 0.55 : 0.47)
   const naturalCenter = (i) => vh * navTopAnchor + (i - (N - 1) / 2) * itemH
 
   // Quando um menu é aberto, os outros itens saem de cena: o de cima mais
@@ -797,7 +812,12 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
       ? SUBMENU_VISIBLE * subItemH + (vw <= 768 ? 28 : WIN_PAD) * 2
       : sublinksAtivos.length * subItemH
   const alturaBloco    = itemH + (alturaSublinks > 0 ? folgaSubmenu + alturaSublinks : 0)
-  const ativoTop = isHome
+  // No rodapé o topo está livre, mas a barra de baixo não pode ser coberta: o
+  // bloco se centraliza no espaço acima dela.
+  const barraRodape = 124
+  const ativoTop = footerHome
+    ? Math.max(aberto > 0 ? itemH / 2 + 10 : 24, Math.round((vh - barraRodape - alturaBloco) / 2))
+    : isHome
     ? Math.max(safeTopNav, Math.round(vh / 2 - alturaBloco / 2))
     : (aberto > 0 ? itemH / 2 + 10 : safeTopNav)
 
@@ -806,7 +826,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
     const activeTarget = ativoTop + itemH / 2
     // Primeiro item abaixo: centro na borda inferior do viewport (simétrico ao acima que fica em y=0)
     // → metade superior visível, metade inferior cortada pelo overflow:hidden
-    const bottomStart  = vh
+    // No rodapé ali fica a barra, então eles saem da tela por completo
+    const bottomStart  = footerHome ? vh + itemH : vh
     if (i === aberto) {
       return { transform: `translateY(${activeTarget - naturalCenter(i)}px)` }
     }
@@ -876,7 +897,7 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
         <div
           ref={rootRef}
-          className={`home${pronto ? ' home--pronto' : ''}`}
+          className={`home${pronto ? ' home--pronto' : ''}${footerHome ? ' home--rodape' : ''}`}
           onClick={aberto !== null ? () => { setAberto(null); setHoveredSub(null) } : undefined}
         >
 
@@ -943,19 +964,21 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
 
           {/* Topo */}
           <header className="home__top">
-            <div
-              className="home__logo"
-              onClick={e => {
-                e.stopPropagation()
-                // Logo da home: fecha todos os menus abertos
-                setAberto(null)
-                setMenuMobile(false)
-                if (contatoAberto) goTo('/')
-              }}
-              style={{ cursor: 'pointer' }}
-            >
-              {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
-            </div>
+            {!footerHome && (
+              <div
+                className="home__logo"
+                onClick={e => {
+                  e.stopPropagation()
+                  // Logo da home: fecha todos os menus abertos
+                  setAberto(null)
+                  setMenuMobile(false)
+                  if (contatoAberto) goTo('/')
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
+              </div>
+            )}
             {/* Lado direito do topo (só desktop): contato, redes e câmera.
                 No mobile esses três já vivem no menu do hambúrguer, então o
                 bloco inteiro some — ver .home__top-direita no CSS. */}
@@ -988,9 +1011,11 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
               </div>
             </div>
             {/* hamburguer — visível só no mobile */}
-            <button className="home__hamburger" onClick={(e) => { e.stopPropagation(); setMenuMobile(true) }} aria-label="Menu">
-              <span /><span /><span />
-            </button>
+            {!footerHome && (
+              <button className="home__hamburger" onClick={(e) => { e.stopPropagation(); setMenuMobile(true) }} aria-label="Menu">
+                <span /><span /><span />
+              </button>
+            )}
           </header>
 
           {/* Câmera da primeira dobra. No mobile ela não aparece aqui — vive
@@ -1020,7 +1045,8 @@ export default function Menu({ isHome = false, variant = 'claro', semMarcas = fa
             onClick={e => e.stopPropagation()}
           >
             <HomeHeadline
-              src={animacoesHome(nav?.home_animacao) ?? HOME_ANIMACAO_PADRAO}
+              src={headlinePerto ? (animacoesHome(nav?.home_animacao) ?? HOME_ANIMACAO_PADRAO) : null}
+              tag={footerHome ? 'p' : 'h1'}
               titulo={nav?.home_titulo ?? HOME_TITULO}
               destaque={nav?.home_titulo_destaque ?? HOME_DESTAQUE}
             />

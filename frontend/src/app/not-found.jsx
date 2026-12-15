@@ -9,7 +9,7 @@ export default function NotFound() {
       <h1 style={{ padding: '48px 24px', fontWeight: 500, fontSize: 24, textAlign: 'center' }}>
         Página não encontrada
       </h1>
-      <Menu />
+      <Menu isHome footerHome />
     </div>
   )
 }

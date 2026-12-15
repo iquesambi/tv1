@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import Menu from '../components/Menu.jsx'
+import { useGoTo } from '../transition.jsx'
 import Carregando, { useImagensProntas } from '../components/Carregando.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import { useMenuData } from '../menuData.jsx'
@@ -26,7 +27,7 @@ const objectPositionFor = (valor) => {
 
 export default function PessoasPage({ equipe }) {
   const { logo } = useMenuData()
-  const footerRef = useRef(null)
+  const goTo = useGoTo()
   // Espera só as fotos que abrem a página; o resto chega enquanto ela é lida
   const pronto = useImagensProntas(equipe.slice(0, 2).map(m => mediaUrl(m.foto)), 6000)
 
@@ -55,7 +56,8 @@ export default function PessoasPage({ equipe }) {
 
       <PageHeader
         logoUrl={mediaUrl(logo?.logo)}
-        onLogoClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })}
+        onLogoClick={() => goTo('/')}
+        mobileMenuLogo={logo?.logo}
       />
 
       <main className="pessoas-main">
@@ -96,7 +98,7 @@ export default function PessoasPage({ equipe }) {
         })}
       </main>
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )

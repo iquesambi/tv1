@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Menu from '../components/Menu.jsx'
+import { useGoTo } from '../transition.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import NossasMarcas from '../components/NossasMarcas.jsx'
 import { semViuvas } from '../utils/texto.js'
@@ -175,11 +176,15 @@ function renderTitulo(valor, classeItalico) {
     .replace(/\s*\n\s*/g, '<br>')
 }
 
+// Bloco das marcas desligado por enquanto. É aqui, e não na chave "mostrar" do
+// CMS, porque o CMS é o mesmo do site no ar. Pra voltar, troque pra true.
+const BLOCO_MARCAS_LIGADO = false
+
 export default function QuemSomosPage({ data }) {
   const { logo, agencias: marcas } = useMenuData()
   // Sorteada no navegador, uma vez por visita: o HTML é o mesmo pra todo mundo.
   const [imagem, setImagem] = useState(null)
-  const footerRef         = useRef(null)
+  const goTo = useGoTo()
   const introRef          = useRef(null)
 
   useEffect(() => {
@@ -262,7 +267,7 @@ export default function QuemSomosPage({ data }) {
   const mostrarEra           = daEra.mostrar         !== false
   const mostrarContentDriven = contentDriven.mostrar !== false
   // O NossasMarcas já some sozinho quando não há marca com conteúdo
-  const mostrarMarcas        = blocoMarcas.mostrar    !== false
+  const mostrarMarcas        = BLOCO_MARCAS_LIGADO && blocoMarcas.mostrar !== false
   const mostrarLogosMarcas   = blocoMarcas.mostrar_logos !== false
 
   return (
@@ -272,7 +277,7 @@ export default function QuemSomosPage({ data }) {
       <div className={`qs-dobra${mostrarIntro ? '' : ' qs-dobra--so-header'}`}>
         <PageHeader
           logoUrl={mediaUrl(logo?.logo)}
-          onLogoClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          onLogoClick={() => goTo('/')}
           mobileMenuLogo={logo?.logo}
         />
 
@@ -368,7 +373,7 @@ export default function QuemSomosPage({ data }) {
         />
       )}
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )

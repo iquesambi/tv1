@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
 import Menu from '../components/Menu.jsx'
+import { useGoTo } from '../transition.jsx'
 import Honeypot from '../components/Honeypot.jsx'
 import { valorHoneypot, mensagemErroEnvio } from '../formularios.js'
 import { useMenuData } from '../menuData.jsx'
@@ -35,7 +36,7 @@ export default function TrabalheFormularioPage({ textos }) {
   const [drag, setDrag] = useState(false)
   const [erroArquivo, setErroArquivo] = useState('')
   const fileInputRef = useRef(null)
-  const footerRef = useRef(null)
+  const goTo = useGoTo()
 
   useEffect(() => {
     document.body.classList.remove('scroll-locked')
@@ -112,7 +113,7 @@ export default function TrabalheFormularioPage({ textos }) {
     <div className="tform-page">
 
       <header className="tform-header">
-        <button className="tform-logo" onClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })} aria-label="Home">
+        <button className="tform-logo" onClick={() => goTo('/')} aria-label="Home">
           {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
         </button>
       </header>
@@ -225,7 +226,7 @@ export default function TrabalheFormularioPage({ textos }) {
         </div>
       </main>
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )

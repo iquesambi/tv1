@@ -1,7 +1,8 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import axios from 'axios'
 import Menu from '../components/Menu.jsx'
+import { useGoTo } from '../transition.jsx'
 import Honeypot from '../components/Honeypot.jsx'
 import { valorHoneypot, mensagemErroEnvio } from '../formularios.js'
 import { useMenuData } from '../menuData.jsx'
@@ -14,7 +15,7 @@ export default function SejaClientePage({ textos }) {
   const [form, setForm] = useState({ nome: '', empresa: '', contato: '', mensagem: '' })
   const [enviado, setEnviado] = useState(false)
   const [enviando, setEnviando] = useState(false)
-  const footerRef = useRef(null)
+  const goTo = useGoTo()
 
   useEffect(() => {
     document.body.classList.remove('scroll-locked')
@@ -41,7 +42,7 @@ export default function SejaClientePage({ textos }) {
     <div className="outros-page">
 
       <header className="outros-header">
-        <button className="outros-logo" onClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })} aria-label="Home">
+        <button className="outros-logo" onClick={() => goTo('/')} aria-label="Home">
           {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
         </button>
       </header>
@@ -123,7 +124,7 @@ export default function SejaClientePage({ textos }) {
 
       </main>
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )

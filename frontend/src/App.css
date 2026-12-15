@@ -818,11 +818,8 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 /* ══════════════════════════════════════════════════════════════════════════
    HOME — LAYOUT NOVO (headline à esquerda, menu à direita)
    ──────────────────────────────────────────────────────────────────────────
-   TUDO aqui está escopado em `.home` de propósito. O mesmo componente (Menu)
-   e as mesmas classes .home__nav* / .home__submenu* são reaproveitados no
-   rodapé de TODAS as outras páginas (.footer-branco), onde o menu continua
-   gigante, em itálico e centralizado. Sem o escopo, mexer na home mexeria no
-   rodapé do site inteiro — é o risco principal desta mudança.
+   Esta dobra também é o rodapé de todas as outras páginas (Menu com
+   `footerHome`, classe .home--rodape): mexer aqui mexe nos dois.
    Os tamanhos de fonte do nav espelham navFontSizeFor(..., home=true) no
    Menu.jsx: se mudar um, mude o outro.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -1095,5 +1092,73 @@ body.camera-ativa #root > *:not(.cartela):not(.camera-overlay-video) {
 
   .home .home__nav-link--contato {
     text-align: center;
+  }
+}
+
+/* ── A DOBRA COMO RODAPÉ ──────────────────
+   Sem logo; contato, redes e câmera descem pra base, no mesmo tamanho e na
+   mesma posição (à direita) que têm no topo da home, com a régua em cima. Os `top` do nav precisam bater com o navTopAnchor do Menu.jsx, e
+   a altura da barra com o barraRodape. */
+
+.home--rodape::after {
+  content: none;
+}
+
+/* Cobre o cabeçalho fixo da página (Pessoas, z-index 10), que senão deixaria o
+   logo por cima do rodapé */
+.home--rodape {
+  z-index: 11;
+}
+
+.home--rodape .home__top {
+  top: auto;
+  bottom: 0;
+  justify-content: flex-end;
+}
+
+.home--rodape .home__top::after {
+  top: 0;
+  bottom: auto;
+}
+
+.home--rodape .home__top-direita {
+  display: flex;
+}
+
+.home--rodape .home__hero,
+.home--rodape .home__nav {
+  top: 45%;
+}
+
+@media (max-width: 768px) {
+  /* Na home a barra é fixa na janela; aqui ela ficaria por cima da página */
+  .home--rodape .home__top {
+    position: absolute;
+    padding: 22px 20px;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .home--rodape .home__hero {
+    top: 20%;
+  }
+
+  .home--rodape .home__nav {
+    top: 56%;
+  }
+
+  .home--rodape .home__top-direita .home__camera-wrap {
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
+  }
+
+  .home--rodape .home__camera--desktop {
+    display: block;
+  }
+
+  .home--rodape .home__camera--desktop img,
+  .home--rodape .home__camera--desktop video {
+    height: 80px;
   }
 }

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import Menu from '../components/Menu.jsx'
+import { useGoTo } from '../transition.jsx'
 import CasesTimeline from '../components/CasesTimeline.jsx'
 import Carregando, { useImagensProntas } from '../components/Carregando.jsx'
 import { useMenuData } from '../menuData.jsx'
@@ -376,7 +377,7 @@ function Block({ block }) {
 export default function CasePage({ data, href, timeline40 = null, previewStatus = null }) {
   const { logo } = useMenuData()
   const hash = useHash()
-  const footerRef = useRef(null)
+  const goTo = useGoTo()
   const heroTextRef = useRef(null)
   const [timeline, setTimeline] = useState(null)
 
@@ -490,7 +491,7 @@ export default function CasePage({ data, href, timeline40 = null, previewStatus 
           {logo?.logo && (
             <button
               className="case-hero__logo"
-              onClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={() => goTo('/')}
             >
               <img src={mediaUrl(logo.logo)} alt="TV1" />
             </button>
@@ -551,7 +552,7 @@ export default function CasePage({ data, href, timeline40 = null, previewStatus 
         </div>
       )}
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )

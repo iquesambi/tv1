@@ -371,7 +371,7 @@ export default function QuarentaAnosPage({ data, entradas }) {
         <CasesTimeline conteudo="quarentaAnos" entradas={entradas} contexto="pagina" tema="escuro" proporcaoNatural />
       )}
 
-      <Menu />
+      <Menu isHome footerHome />
 
     </div>
   )
