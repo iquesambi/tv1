@@ -117,15 +117,17 @@ function montarEmail(tipo: string, d: Record<string, string>, recebidoEm: Date) 
   };
 }
 
-type Resultado = { ok: true; id?: string } | { cota: true; erro: string } | { limite: true; erro: string } | { erro: string };
+type Resultado = { ok: true; id?: string } | { cota: true; erro: string } | { limite: true; erro: string } | { emAndamento: true } | { erro: string };
 
-async function enviarParaResend(payload: Record<string, unknown>): Promise<Resultado> {
+// A Vercel liga várias cópias do Strapi ao mesmo tempo, e todas leem a fila.
+// Com a mesma chave, o Resend manda o e-mail uma vez só.
+async function enviarParaResend(payload: Record<string, unknown>, chave: string): Promise<Resultado> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { erro: 'RESEND_API_KEY não configurada' };
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': chave },
     body: JSON.stringify(payload),
   });
   if (res.ok) {
@@ -138,6 +140,8 @@ async function enviarParaResend(payload: Record<string, unknown>): Promise<Resul
     // daily_quota_exceeded / monthly_quota_exceeded → cota; o resto é rate limit.
     return /quota/i.test(texto) ? { cota: true, erro: texto } : { limite: true, erro: texto };
   }
+  // Outra cópia está mandando este mesmo e-mail agora
+  if (res.status === 409 && texto.includes('concurrent_idempotent_requests')) return { emAndamento: true };
   return { erro: `HTTP ${res.status}: ${texto}` };
 }
 
@@ -233,6 +237,10 @@ export async function processarFila() {
     }) as any[];
 
     for (const envio of pendentes) {
+      // A lista pode ter envelhecido: outra cópia já cuidou deste?
+      const atual = await strapi.documents(UID).findOne({ documentId: envio.documentId, fields: ['status'] } as any) as any;
+      if (atual?.status !== 'pendente') continue;
+
       // No painel as pessoas separam os e-mails com vírgula ou ponto e vírgula
       const para = (destinatarios[envio.tipo] || '').split(/[,;]/).map((e) => e.trim()).filter(Boolean);
       const { assunto, html } = montarEmail(envio.tipo, envio.dados || {}, new Date(envio.createdAt));
@@ -243,9 +251,10 @@ export async function processarFila() {
       }
 
       const resultado: Resultado = para.length
-        ? await enviarParaResend(payload)
+        ? await enviarParaResend(payload, `formulario-${envio.documentId}`)
         : { erro: `Destinatário de "${envio.tipo}" não configurado no CMS` };
 
+      if ('emAndamento' in resultado) continue;
       if ('ok' in resultado) {
         // O currículo só precisava ficar guardado até o e-mail sair.
         await strapi.documents(UID).update({
