@@ -174,7 +174,8 @@ export async function processarFila() {
     }) as any[];
 
     for (const envio of pendentes) {
-      const para = (destinatarios[envio.tipo] || '').split(',').map((e) => e.trim()).filter(Boolean);
+      // No painel as pessoas separam os e-mails com vírgula ou ponto e vírgula
+      const para = (destinatarios[envio.tipo] || '').split(/[,;]/).map((e) => e.trim()).filter(Boolean);
       const { assunto, html } = montarEmail(envio.tipo, envio.dados || {}, new Date(envio.createdAt));
 
       const payload: Record<string, unknown> = { from: remetente, to: para, subject: assunto, html };
