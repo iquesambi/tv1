@@ -32,12 +32,31 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 80px;
+  gap: clamp(40px, 5.5vw, 80px);
 }
 
 /* Texto sempre à esquerda, foto sempre à direita */
 .pessoa-bloco .pessoa-texto { order: 1; flex: 1; min-width: 0; }
-.pessoa-bloco .pessoa-foto  { order: 2; flex: 1; display: flex; justify-content: center; }
+.pessoa-bloco .pessoa-foto  { order: 2; flex: 1; min-width: 0; display: flex; justify-content: center; }
+
+/* A foto quer ter 55vh de altura (73.33vh de largura, em 4:3), mas nunca passa
+   de 52% da linha. Sem esse limite, em janela estreita e alta ela espremia o
+   texto e cobria o nome. O nome, por sua vez, acompanha a coluna do texto:
+   17cqw é o maior corpo em que "TERÇAROLLI", a palavra mais larga da equipe,
+   ainda cabe numa linha. */
+@media (min-width: 769px) {
+  .pessoa-bloco .pessoa-foto {
+    min-width: min(73.33vh, 52%);
+  }
+
+  .pessoa-bloco .pessoa-texto {
+    container-type: inline-size;
+  }
+
+  .pessoa-bloco .pessoa-nome {
+    font-size: min(94px, 17cqw);
+  }
+}
 
 /* ── FOTO ─────────────────────────────── */
 
@@ -55,7 +74,9 @@
 
 /* 4:3 — paisagem */
 .pessoa-foto--landscape img {
-  height: 55vh;
+  width: 100%;
+  max-width: 73.33vh;
+  height: auto;
   aspect-ratio: 4 / 3;
 }
 
@@ -157,9 +178,7 @@
   }
 
   .pessoa-foto--landscape img {
-    height: auto;
-    width: 100%;
-    aspect-ratio: 4 / 3;
+    max-width: none;
   }
 
   .pessoa-nome {

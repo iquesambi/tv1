@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { useGoTo } from '../transition.jsx'
 import Menu from '../components/Menu.jsx'
@@ -35,7 +35,6 @@ export const slugify = (str) => str.toLowerCase()
 export default function PessoasPage() {
   const [equipe, setEquipe] = useState(null)
   const [logo, setLogo]     = useState(null)
-  const footerRef           = useRef(null)
   const goTo                = useGoTo()
 
   const [pronto, setPronto] = useState(() => {
@@ -98,7 +97,8 @@ export default function PessoasPage() {
 
       <PageHeader
         logoUrl={mediaUrl(logo?.logo)}
-        onLogoClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })}
+        onLogoClick={() => goTo('/')}
+        mobileMenuLogo={logo?.logo}
       />
 
       <main className="pessoas-main">
@@ -139,7 +139,7 @@ export default function PessoasPage() {
         })}
       </main>
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )

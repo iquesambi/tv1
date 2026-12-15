@@ -94,7 +94,8 @@ function reenquadrar(anim, svg) {
 const comoLista = (src) =>
   (Array.isArray(src) ? src : [src]).filter(Boolean)
 
-export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
+// `tag`: h1 na home; no rodapé é p, porque a página já tem o h1 dela.
+export default function HomeHeadline({ src, titulo = '', destaque = '', tag: Tag = 'h1' }) {
   const boxRef = useRef(null)
   const [animPronta, setAnimPronta] = useState(false)
   // Proporção real da animação depois do reenquadramento — é ela que passa a
@@ -251,7 +252,7 @@ export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
         aria-label={animVisivel ? (label || undefined) : undefined}
         aria-hidden={animVisivel ? undefined : true}
       />
-      <h1 className="home-headline__texto">
+      <Tag className="home-headline__texto">
         {/* `|` marca a quebra de linha, mesma convenção dos labels do menu —
             assim o recorte das linhas é decisão de quem edita no CMS e não
             uma largura chumbada aqui */}
@@ -259,7 +260,7 @@ export default function HomeHeadline({ src, titulo = '', destaque = '' }) {
           <span key={i} className="home-headline__titulo">{linha.trim()}</span>
         ))}
         {destaque && <span className="home-headline__destaque">{destaque}</span>}
-      </h1>
+      </Tag>
     </div>
   )
 }

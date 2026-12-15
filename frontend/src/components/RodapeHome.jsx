@@ -5,8 +5,8 @@ import './RodapeHome.css'
 
 /**
  * Faixa preta que fecha a home: marca, atalhos de contato, redes, endereço e
- * a linha legal. Só a home usa — as outras páginas continuam terminando no
- * rodapé branco com o menu grande (o Menu montado sem `isHome`).
+ * a linha legal. Só a home usa — as outras páginas terminam na primeira dobra
+ * da home (o Menu com `footerHome`).
  */
 
 // A política e os termos vivem num domínio à parte, fora deste site.

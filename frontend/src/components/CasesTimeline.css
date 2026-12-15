@@ -101,6 +101,14 @@
   align-items: center;
 }
 
+/* Em /cases o logo troca com a seção, e cada marca tem uma altura. O topo
+   reserva sempre a da maior (o max-height do logo): sem isso a faixa das fotos
+   pulava a cada troca. */
+.cases-timeline__header--marcas {
+  box-sizing: border-box;
+  min-height: 124px; /* 60 do logo + 40 e 24 de padding */
+}
+
 /* Logo (contexto pagina, claro/escuro).
    No topo da página de cases ele é o da MARCA responsável pela especialidade
    na tela (ver CasesTimeline.jsx) — daí a altura sair de uma variável: cada
@@ -237,6 +245,9 @@
     height: 100dvh;
   }
 
+  .cases-timeline__header--marcas {
+    min-height: 68px; /* 40 do logo + 16 e 12 de padding */
+  }
   .cases-timeline__header {
     padding: 16px 20px 12px;
   }

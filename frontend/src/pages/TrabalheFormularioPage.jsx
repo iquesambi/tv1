@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
 import Menu from '../components/Menu.jsx'
+import { useGoTo } from '../transition.jsx'
 import Honeypot from '../components/Honeypot.jsx'
 import { valorHoneypot, mensagemErroEnvio } from '../formularios.js'
 import { useTextosFormulario } from '../textosFormularios.js'
@@ -37,7 +38,7 @@ export default function TrabalheFormularioPage() {
   const [drag, setDrag] = useState(false)
   const [erroArquivo, setErroArquivo] = useState('')
   const fileInputRef = useRef(null)
-  const footerRef = useRef(null)
+  const goTo = useGoTo()
 
   useEffect(() => {
     api('logo-site?populate=logo').then(setLogo)
@@ -121,7 +122,7 @@ export default function TrabalheFormularioPage() {
     <div className="tform-page">
 
       <header className="tform-header">
-        <button className="tform-logo" onClick={() => footerRef.current?.scrollIntoView({ behavior: 'smooth' })} aria-label="Home">
+        <button className="tform-logo" onClick={() => goTo('/')} aria-label="Home">
           {logo?.logo && <img src={mediaUrl(logo.logo)} alt="TV1" />}
         </button>
       </header>
@@ -234,7 +235,7 @@ export default function TrabalheFormularioPage() {
         </div>
       </main>
 
-      <div ref={footerRef}><Menu /></div>
+      <Menu isHome footerHome />
 
     </div>
   )
