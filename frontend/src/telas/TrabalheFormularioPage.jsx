@@ -10,10 +10,11 @@ import { STRAPI, mediaUrl } from '../utils/strapi.js'
 import './TrabalheFormularioPage.css'
 
 
-// O PDF vai em base64 dentro do JSON (fica ~33% maior) e o Strapi recusa
-// requisições acima de 10 MB. 5 MB deixa folga e também evita e-mails que
-// o servidor de quem recebe rejeitaria.
+// 5 MB evita e-mails que o servidor de quem recebe rejeitaria.
 const MAX_CURRICULO_MB = 5
+// O PDF vai em base64 dentro do JSON (fica ~33% maior) e a Vercel recusa
+// requisições acima de 4,5 MB: o que passar disto vai numa segunda requisição.
+const MAX_PARTE = 3.75 * 1024 * 1024
 const formatMB = (bytes) => (bytes / 1024 / 1024).toFixed(1).replace('.', ',')
 
 export default function TrabalheFormularioPage({ textos }) {
@@ -81,7 +82,8 @@ export default function TrabalheFormularioPage({ textos }) {
         curriculo_base64 = await toBase64(form.curriculo)
         curriculo_nome = form.curriculo.name
       }
-      await axios.post(`${STRAPI}/api/contato`, {
+      const emPartes = (curriculo_base64?.length || 0) > MAX_PARTE
+      const { data } = await axios.post(`${STRAPI}/api/contato`, {
         tipo: 'trabalhe-conosco',
         nome: form.nome,
         cargo: form.cargo,
@@ -93,10 +95,18 @@ export default function TrabalheFormularioPage({ textos }) {
         pretensao: form.pretensao,
         portfolio_link: form.portfolio_link,
         linkedin: form.linkedin,
-        curriculo_base64,
+        curriculo_base64: emPartes ? curriculo_base64.slice(0, MAX_PARTE) : curriculo_base64,
         curriculo_nome,
+        curriculo_em_partes: emPartes,
         website: valorHoneypot(e),
       })
+      // Sem "envio" na resposta (campo-isca preenchido) não há o que completar
+      if (emPartes && data.envio) {
+        const resto = { envio: data.envio, curriculo_base64: curriculo_base64.slice(MAX_PARTE) }
+        const mandarResto = () => axios.post(`${STRAPI}/api/contato/curriculo`, resto)
+        // Uma segunda chance; o servidor ignora a parte repetida
+        await mandarResto().catch(mandarResto)
+      }
       setEnviado(true)
     } catch (err) {
       if (err.response?.status === 413) {

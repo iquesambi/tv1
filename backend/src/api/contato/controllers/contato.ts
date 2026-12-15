@@ -22,6 +22,8 @@ const MAX_CAMPO = 500;
 // 5 MB de PDF viram ~6,7 MB em base64; o front já barra acima de 5 MB.
 const MAX_CURRICULO_BASE64 = 7 * 1024 * 1024;
 
+const ENVIO = 'api::envio-formulario.envio-formulario';
+
 // Limite por IP, em memória (some quando o servidor reinicia — suficiente
 // pra segurar robô disparando em sequência).
 const LIMITE_POR_IP = 5;
@@ -60,6 +62,9 @@ export default {
   async enviar(ctx: any) {
     const body = (ctx.request.body || {}) as Record<string, unknown>;
     const { tipo, website, curriculo_base64, curriculo_nome } = body as Record<string, string | undefined>;
+    // A Vercel recusa requisições acima de 4,5 MB. Currículo maior vem em duas:
+    // aqui chega a primeira metade e o resto vai pra /contato/curriculo.
+    const emPartes = body.curriculo_em_partes === true && !!curriculo_base64;
 
     // Honeypot: o campo "website" fica invisível no formulário. Pessoa não
     // preenche; robô preenche. Responde sucesso pra o robô não insistir.
@@ -96,10 +101,10 @@ export default {
 
     // Salva antes de tentar o e-mail: se o Resend estiver sem cota ou fora
     // do ar, o envio fica pendente e a fila manda depois.
-    await strapi.documents('api::envio-formulario.envio-formulario').create({
+    const envio = await strapi.documents(ENVIO).create({
       data: {
         tipo,
-        status: 'pendente',
+        status: emPartes ? 'recebendo' : 'pendente',
         nome: dados.nome,
         dados,
         curriculo_nome: curriculo_base64 ? curriculo_nome.slice(0, 200) : null,
@@ -108,8 +113,33 @@ export default {
       } as any,
     });
 
+    if (emPartes) return ctx.send({ ok: true, envio: envio.documentId });
+
     // Não espera o envio: a pessoa recebe a confirmação na hora e a fila
     // segue em segundo plano.
+    processarFila();
+
+    return ctx.send({ ok: true });
+  },
+
+  // Segunda metade de um currículo grande. O documentId, sorteado e só
+  // conhecido por quem mandou a primeira, é o que autoriza completar.
+  async completarCurriculo(ctx: any) {
+    const { envio: documentId, curriculo_base64: resto } = (ctx.request.body || {}) as Record<string, unknown>;
+    if (typeof documentId !== 'string' || typeof resto !== 'string' || !resto) return ctx.badRequest('Anexo inválido');
+
+    const envio = await strapi.documents(ENVIO).findOne({ documentId }) as any;
+    if (!envio) return ctx.notFound('Envio não encontrado');
+    // Repetição de uma parte que já tinha chegado: não anexa de novo.
+    if (envio.status !== 'recebendo') return ctx.send({ ok: true });
+
+    const completo = (envio.curriculo_base64 || '') + resto;
+    if (completo.length > MAX_CURRICULO_BASE64) return ctx.badRequest('Currículo acima de 5 MB');
+
+    await strapi.documents(ENVIO).update({
+      documentId,
+      data: { curriculo_base64: completo, status: 'pendente' } as any,
+    });
     processarFila();
 
     return ctx.send({ ok: true });

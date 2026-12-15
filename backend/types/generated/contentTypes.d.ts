@@ -753,7 +753,7 @@ export interface ApiEnvioFormularioEnvioFormulario
       Schema.Attribute.Private;
     nome: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
-    status: Schema.Attribute.Enumeration<['pendente', 'enviado', 'erro']> &
+    status: Schema.Attribute.Enumeration<['recebendo', 'pendente', 'enviado', 'erro']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'pendente'>;
     tentativas: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;

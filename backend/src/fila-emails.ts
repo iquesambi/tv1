@@ -22,6 +22,11 @@ const MAX_TENTATIVAS = 5;
 // rate limit quando a fila tem vários pendentes.
 const INTERVALO_ENTRE_ENVIOS_MS = 600;
 
+// Currículo grande chega em duas requisições. Se a segunda não vier nesse
+// tempo, o contato segue sem o PDF, com aviso no e-mail.
+const ESPERA_CURRICULO_MS = 15 * 60 * 1000;
+const AVISO_CURRICULO = 'O PDF não chegou completo. Peça o currículo à pessoa candidata.';
+
 let processando = false;
 let rodarDeNovo = false;
 let pausadoAte = 0;
@@ -96,6 +101,7 @@ function montarEmail(tipo: string, d: Record<string, string>, recebidoEm: Date) 
       linha('Pretensão',       d.pretensao ? `R$ ${d.pretensao}` : undefined),
       linha('LinkedIn',        d.linkedin),
       linha('Portfólio',       d.portfolio_link),
+      linha('Currículo',       d.aviso_curriculo),
     ].join(''), recebidoEm),
   };
 }
@@ -145,6 +151,21 @@ export async function processarFila() {
       'outros-assuntos':  config?.email_outros_assuntos,
     };
     const remetente = config?.email_remetente || 'formularios@tv1.com.br';
+
+    const incompletos = await strapi.documents(UID).findMany({
+      filters: { status: 'recebendo', createdAt: { $lt: new Date(Date.now() - ESPERA_CURRICULO_MS).toISOString() } },
+      limit: 100,
+    } as any) as any[];
+    for (const envio of incompletos) {
+      await strapi.documents(UID).update({
+        documentId: envio.documentId,
+        data: {
+          status: 'pendente',
+          curriculo_base64: null,
+          dados: { ...(envio.dados || {}), aviso_curriculo: AVISO_CURRICULO },
+        } as any,
+      });
+    }
 
     const pendentes = await strapi.documents(UID).findMany({
       filters: { status: 'pendente' },
