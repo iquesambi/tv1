@@ -1,4 +1,4 @@
-export const STRAPI = process.env.NEXT_PUBLIC_STRAPI_URL || 'https://tv1-53ev.onrender.com'
+export const STRAPI = process.env.NEXT_PUBLIC_STRAPI_URL || 'https://cms.tv1.com.br'
 
 // URLs absolutas (Cloudinary) passam direto; relativas ganham o host do Strapi
 export const mediaUrl = (obj) =>

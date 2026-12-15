@@ -2,7 +2,7 @@
 
 ```
 npm install
-npm run dev
+npm run dev -- -p 5173
 ```
 
 - `src/app/`: rotas. Cada página busca o conteúdo no servidor e entrega pra uma tela.
@@ -15,7 +15,7 @@ Os formulários enviam direto do navegador pro Strapi: o domínio do site precis
 
 | Nome | Pra quê |
 | --- | --- |
-| `NEXT_PUBLIC_STRAPI_URL` | Endereço do Strapi. Padrão: o do Render |
+| `NEXT_PUBLIC_STRAPI_URL` | Endereço do Strapi. Padrão: `https://cms.tv1.com.br` (produção) |
 | `SITE_URL` | Domínio usado no sitemap e no compartilhamento. Padrão: `https://tv1.com.br` |
 | `REVALIDATE_SECRET` | Senha do `/api/revalidate` |
 | `NOINDEX` | `1` deixa o site fora do Google enquanto é teste |
