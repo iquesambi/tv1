@@ -7,6 +7,10 @@
  * cota (100/dia no plano gratuito) acabou, ela pausa e tenta de novo na
  * próxima rodada do cron — os excedentes do dia saem quando a cota voltar,
  * sem perder nenhum envio.
+ *
+ * "enviado" só quer dizer que o Resend aceitou. O registro tem dados pessoais
+ * e é apagado quando o Resend confirma que o e-mail foi entregue; se voltar,
+ * vira "erro" e continua guardado.
  */
 
 const UID = 'api::envio-formulario.envio-formulario';
@@ -27,6 +31,13 @@ const INTERVALO_ENTRE_ENVIOS_MS = 600;
 const ESPERA_CURRICULO_MS = 15 * 60 * 1000;
 const AVISO_CURRICULO = 'O PDF não chegou completo. Peça o currículo à pessoa candidata.';
 
+// A entrega costuma levar segundos; o que demorar mais fica pro cron.
+const ESPERA_ENTREGA_MS = 30 * 1000;
+// "opened" e "clicked" só acontecem depois da entrega.
+const ENTREGUE = ['delivered', 'opened', 'clicked'];
+const NAO_ENTREGUE = ['bounced', 'failed', 'suppressed', 'canceled'];
+
+let conferindo = false;
 let processando = false;
 let rodarDeNovo = false;
 let pausadoAte = 0;
@@ -106,7 +117,7 @@ function montarEmail(tipo: string, d: Record<string, string>, recebidoEm: Date) 
   };
 }
 
-type Resultado = { ok: true } | { cota: true; erro: string } | { limite: true; erro: string } | { erro: string };
+type Resultado = { ok: true; id?: string } | { cota: true; erro: string } | { limite: true; erro: string } | { erro: string };
 
 async function enviarParaResend(payload: Record<string, unknown>): Promise<Resultado> {
   const apiKey = process.env.RESEND_API_KEY;
@@ -117,7 +128,10 @@ async function enviarParaResend(payload: Record<string, unknown>): Promise<Resul
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (res.ok) return { ok: true };
+  if (res.ok) {
+    const { id } = await res.json().catch(() => ({})) as { id?: string };
+    return { ok: true, id };
+  }
 
   const texto = await res.text();
   if (res.status === 429) {
@@ -125,6 +139,51 @@ async function enviarParaResend(payload: Record<string, unknown>): Promise<Resul
     return /quota/i.test(texto) ? { cota: true, erro: texto } : { limite: true, erro: texto };
   }
   return { erro: `HTTP ${res.status}: ${texto}` };
+}
+
+// Pergunta ao Resend o que houve com cada e-mail aceito e apaga os entregues.
+// Na dúvida (sem resposta, sem permissão, ainda a caminho), o registro fica.
+export async function conferirEntregas() {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || conferindo) return;
+  conferindo = true;
+
+  try {
+    const enviados = await strapi.documents(UID).findMany({
+      filters: { status: 'enviado', resend_id: { $notNull: true } },
+      fields: ['documentId', 'resend_id'],
+      sort: 'enviado_em:asc',
+      limit: 100,
+    } as any) as any[];
+
+    for (const envio of enviados) {
+      const res = await fetch(`https://api.resend.com/emails/${encodeURIComponent(envio.resend_id)}`, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      if (!res.ok) {
+        strapi.log.warn(`Entrega de e-mails: o Resend não informou o envio ${envio.documentId}. HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+        // Sem permissão ou no limite: os próximos dariam o mesmo
+        if ([401, 403, 429].includes(res.status)) break;
+      } else {
+        const { last_event: evento } = await res.json() as { last_event?: string };
+        if (ENTREGUE.includes(evento)) {
+          await strapi.documents(UID).delete({ documentId: envio.documentId });
+          strapi.log.info(`Entrega de e-mails: envio ${envio.documentId} entregue e apagado do banco`);
+        } else if (NAO_ENTREGUE.includes(evento)) {
+          strapi.log.error(`Entrega de e-mails: envio ${envio.documentId} não foi entregue (${evento})`);
+          await strapi.documents(UID).update({
+            documentId: envio.documentId,
+            data: { status: 'erro', ultimo_erro: `O Resend não conseguiu entregar (${evento})` } as any,
+          });
+        }
+      }
+      await esperar(INTERVALO_ENTRE_ENVIOS_MS);
+    }
+  } catch (err) {
+    strapi.log.error(`Entrega de e-mails: ${(err as Error).message}`);
+  } finally {
+    conferindo = false;
+  }
 }
 
 export async function processarFila() {
@@ -191,7 +250,7 @@ export async function processarFila() {
         // O currículo só precisava ficar guardado até o e-mail sair.
         await strapi.documents(UID).update({
           documentId: envio.documentId,
-          data: { status: 'enviado', enviado_em: new Date(), curriculo_base64: null, ultimo_erro: null } as any,
+          data: { status: 'enviado', enviado_em: new Date(), resend_id: resultado.id ?? null, curriculo_base64: null, ultimo_erro: null } as any,
         });
       } else if ('cota' in resultado) {
         pausadoAte = Date.now() + PAUSA_COTA_MS;
@@ -220,5 +279,6 @@ export async function processarFila() {
   } finally {
     processando = false;
     if (rodarDeNovo) setImmediate(processarFila);
+    setTimeout(conferirEntregas, ESPERA_ENTREGA_MS);
   }
 }

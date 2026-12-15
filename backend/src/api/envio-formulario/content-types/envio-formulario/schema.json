@@ -5,7 +5,7 @@
     "singularName": "envio-formulario",
     "pluralName": "envios-formulario",
     "displayName": "Envios de Formulário",
-    "description": "Tudo que chega pelos formulários do site. Os que passam da cota diária do Resend ficam como pendentes e são enviados quando a cota volta."
+    "description": "Tudo que chega pelos formulários do site. Os que passam da cota diária do Resend ficam como pendentes e são enviados quando a cota volta. Com a entrega confirmada pelo Resend, o registro é apagado."
   },
   "options": {
     "draftAndPublish": false
@@ -61,6 +61,9 @@
     },
     "enviado_em": {
       "type": "datetime"
+    },
+    "resend_id": {
+      "type": "string"
     }
   }
 }

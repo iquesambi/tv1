@@ -721,7 +721,7 @@ export interface ApiEnvioFormularioEnvioFormulario
   extends Struct.CollectionTypeSchema {
   collectionName: 'envios_formulario';
   info: {
-    description: 'Tudo que chega pelos formul\u00E1rios do site. Os que passam da cota di\u00E1ria do Resend ficam como pendentes e s\u00E3o enviados quando a cota volta.';
+    description: 'Tudo que chega pelos formul\u00E1rios do site. Os que passam da cota di\u00E1ria do Resend ficam como pendentes e s\u00E3o enviados quando a cota volta. Com a entrega confirmada pelo Resend, o registro \u00E9 apagado.';
     displayName: 'Envios de Formul\u00E1rio';
     pluralName: 'envios-formulario';
     singularName: 'envio-formulario';
@@ -753,6 +753,7 @@ export interface ApiEnvioFormularioEnvioFormulario
       Schema.Attribute.Private;
     nome: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    resend_id: Schema.Attribute.String;
     status: Schema.Attribute.Enumeration<['recebendo', 'pendente', 'enviado', 'erro']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'pendente'>;
