@@ -6,12 +6,14 @@ import { montarEntradas } from '../utils/entradas.js'
 /**
  * Todo o conteúdo do Strapi que as páginas usam, buscado no servidor.
  *
- * As páginas são estáticas e se renovam sozinhas no máximo a cada REVALIDAR
- * segundos, ou na hora quando o Strapi chamar /api/revalidate. Se o Strapi
+ * As páginas são estáticas e se renovam na hora em que o Strapi chama
+ * /api/revalidate, ou sozinhas a cada REVALIDAR segundos, por garantia. Não
+ * baixe esse tempo: cada busca acorda o Strapi, e a Vercel cobra a memória
+ * dele enquanto está ligado (com 60 s, ele não dormia nunca). Se o Strapi
  * falhar, a busca lança erro de propósito: o Next mantém no ar a última versão
  * boa da página, em vez de publicar uma vazia.
  */
-const REVALIDAR = 60
+const REVALIDAR = 24 * 60 * 60
 
 // Mídia do Strapi traz formatos, hash e metadados que ninguém usa, e tudo que
 // chega às telas viaja no HTML.

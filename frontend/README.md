@@ -7,7 +7,7 @@ npm run dev -- -p 5173
 
 - `src/app/`: rotas. Cada página busca o conteúdo no servidor e entrega pra uma tela.
 - `src/telas/` e `src/components/`: as telas, com as animações e interações.
-- `src/lib/conteudo.js`: todas as buscas no Strapi. As páginas são estáticas e se renovam a cada 60 s, ou na hora pelo `/api/revalidate`.
+- `src/lib/conteudo.js`: todas as buscas no Strapi. As páginas são estáticas e se renovam na hora pelo `/api/revalidate`, ou uma vez por dia, por garantia.
 
 Os formulários enviam direto do navegador pro Strapi: o domínio do site precisa estar no CORS dele (`backend/config/middlewares.ts`).
 

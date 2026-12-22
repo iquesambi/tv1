@@ -68,7 +68,7 @@ A cópia numa pasta temporária garante que só vai o que está commitado, sem a
 
 ## Como o conteúdo chega ao site
 
-As páginas são estáticas. Elas se renovam a cada 60 segundos ou na hora em que alguém publica no painel, que avisa o site em `/api/revalidate`. Se o Strapi cair, o site continua no ar com a última versão boa.
+As páginas são estáticas. Elas se renovam na hora em que alguém publica no painel, que avisa o site em `/api/revalidate`, e uma vez por dia, por garantia. Não encurte esse prazo sem precisar: cada busca acorda o Strapi, que é o maior custo na Vercel. Se o Strapi cair, o site continua no ar com a última versão boa.
 
 O menu acompanha sozinho os clientes, pessoas e especialidades: ver [SYNC_NAVIGATION.md](SYNC_NAVIGATION.md).
 
